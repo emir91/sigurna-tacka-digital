@@ -7,6 +7,7 @@ import styles from './AppLayout.module.css';
 const AppLayout = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const [menuLocationKey, setMenuLocationKey] = useState(location.key);
 
@@ -32,6 +33,38 @@ const AppLayout = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMenuOpen]);
 
+  useEffect(() => {
+    const mainElement = mainRef.current;
+    if (!mainElement) {
+      return;
+    }
+
+    const heading = mainElement.querySelector('h1');
+    if (heading instanceof HTMLElement) {
+      const hadTabIndex = heading.hasAttribute('tabindex');
+      const previousTabIndex = heading.getAttribute('tabindex');
+
+      if (!hadTabIndex) {
+        heading.setAttribute('tabindex', '-1');
+      }
+
+      heading.focus();
+
+      return () => {
+        if (hadTabIndex) {
+          if (previousTabIndex !== null) {
+            heading.setAttribute('tabindex', previousTabIndex);
+          }
+          return;
+        }
+
+        heading.removeAttribute('tabindex');
+      };
+    }
+
+    mainElement.focus();
+  }, [location.key]);
+
   return (
     <>
       <Header
@@ -45,10 +78,9 @@ const AppLayout = () => {
         isOpen={isMenuOpen}
         onNavigate={() => {
           setIsMenuOpen(false);
-          menuButtonRef.current?.focus();
         }}
       />
-      <main className={styles.main}>
+      <main ref={mainRef} className={styles.main} tabIndex={-1}>
         <Outlet />
       </main>
     </>
