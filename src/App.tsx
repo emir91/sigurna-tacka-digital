@@ -3,6 +3,7 @@ import AppLayout from './AppLayout';
 import HomePage from './pages/HomePage/HomePage';
 import ModulePage from './pages/ModulePage/ModulePage';
 import ModulesPage from './pages/ModulesPage/ModulesPage';
+import NotFoundPage from './pages/NotFoundPage/NotFoundPage';
 import SupportPage from './pages/SupportPage/SupportPage';
 
 const App = () => {
@@ -13,6 +14,7 @@ const App = () => {
         <Route path="moduli" element={<ModulesPage />} />
         <Route path="moduli/:slug" element={<ModulePage />} />
         <Route path="podrska" element={<SupportPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

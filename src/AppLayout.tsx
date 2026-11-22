@@ -8,10 +8,12 @@ const AppLayout = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+  const [menuLocationKey, setMenuLocationKey] = useState(location.key);
 
-  useEffect(() => {
+  if (menuLocationKey !== location.key) {
+    setMenuLocationKey(location.key);
     setIsMenuOpen(false);
-  }, [location.pathname, location.search, location.hash]);
+  }
 
   useEffect(() => {
     if (!isMenuOpen) {
@@ -41,7 +43,10 @@ const AppLayout = () => {
       <Menu
         id={MENU_PANEL_ID}
         isOpen={isMenuOpen}
-        onNavigate={() => setIsMenuOpen(false)}
+        onNavigate={() => {
+          setIsMenuOpen(false);
+          menuButtonRef.current?.focus();
+        }}
       />
       <main className={styles.main}>
         <Outlet />

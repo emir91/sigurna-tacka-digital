@@ -33,3 +33,9 @@
 .gridItem {
   min-width: 0;
 }
+
+@media (max-width: 379px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

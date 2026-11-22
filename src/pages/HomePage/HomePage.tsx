@@ -5,7 +5,7 @@ import styles from './HomePage.module.css';
 const HomePage = () => (
   <section className={styles.homePage}>
     <h1 className={styles.heading}>
-      <span>Sigurna tačka</span>
+      <span>Sigurna tačka</span>{' '}
       <span className={styles.headingAccent}>Digital</span>
     </h1>
     <img
