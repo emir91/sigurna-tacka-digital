@@ -1,21 +1,23 @@
 import { Link } from 'react-router';
 import type { Module } from '../../types/module';
+import { getModuleIcon } from '../../utils/moduleIcons';
 import styles from './ModuleCard.module.css';
 
 interface ModuleCardProps {
   module: Module;
+  number: number;
 }
 
-const ModuleCard = ({ module }: ModuleCardProps) => (
+const ModuleCard = ({ module, number }: ModuleCardProps) => (
   <Link
-    to={`/moduli/${module.slug}`}
+    to={`/moduli/${encodeURIComponent(module.slug)}`}
     className={styles.card}
-    aria-label={`Modul ${module.id}: ${module.title}`}
+    aria-label={`Modul ${number}: ${module.title}`}
   >
-    <span className={styles.number}>{module.id}</span>
+    <span className={styles.number}>{number}</span>
     <img
       className={styles.icon}
-      src={module.iconSrc}
+      src={getModuleIcon(module.iconKey)}
       alt=""
       width={40}
       height={40}

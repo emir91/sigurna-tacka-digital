@@ -1,47 +1,114 @@
-import { Link, useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router';
 import BackLink from '../../components/BackLink/BackLink';
+import Button from '../../components/Button/Button';
 import VideoPlayer from '../../components/VideoPlayer/VideoPlayer';
-import { modules } from '../../data/modules';
+import type { Module } from '../../types/module';
+import { getModulePosition } from '../../utils/modulePosition';
+import {
+  getModuleBySlug,
+  getModules,
+  ModuleApiError,
+} from '../../utils/modulesApi';
 import styles from './ModulePage.module.css';
 
-const ModulePage = () => {
-  const { slug } = useParams();
-  const module = modules.find((item) => item.slug === slug);
+type DetailState =
+  | { status: 'loading' | 'error' | 'not-found' }
+  | { status: 'success'; module: Module };
 
-  if (!module) {
-    return (
-      <section className={styles.notFound}>
-        <h1 className={styles.title}>Modul nije pronađen</h1>
-        <Link className={styles.returnLink} to="/moduli">
-          Povratak na edukativne module
-        </Link>
-      </section>
+const ModuleDetail = ({ slug }: { slug: string }) => {
+  const [attempt, setAttempt] = useState(0);
+  const [detail, setDetail] = useState<DetailState>({ status: 'loading' });
+  const [collection, setCollection] = useState<Module[] | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getModuleBySlug(slug, controller.signal).then(
+      (module) => {
+        if (!controller.signal.aborted)
+          setDetail({ status: 'success', module });
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          setDetail({
+            status:
+              error instanceof ModuleApiError && error.kind === 'not-found'
+                ? 'not-found'
+                : 'error',
+          });
+        }
+      },
     );
-  }
+    getModules(controller.signal).then(
+      ({ items }) => {
+        if (!controller.signal.aborted) setCollection(items);
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          console.warn('Module progress could not be loaded.', error);
+          setCollection(null);
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [slug, attempt]);
 
-  const progressPosition =
-    modules.findIndex((item) => item.slug === module.slug) + 1;
+  const module = detail.status === 'success' ? detail.module : null;
+  const progress =
+    module && collection ? getModulePosition(collection, module.id) : null;
+  const title =
+    module?.title ??
+    (detail.status === 'not-found'
+      ? 'Modul nije pronađen'
+      : 'Edukativni modul');
 
   return (
     <section className={styles.page}>
       <BackLink />
       <div className={styles.headingGroup}>
-        <h1 className={styles.title}>{module.title}</h1>
-        <p className={styles.progress}>
-          Modul {progressPosition} od {modules.length}
-        </p>
+        <h1 className={styles.title} aria-live="polite">
+          {title}
+        </h1>
+        {progress && (
+          <p className={styles.progress}>
+            Modul {progress.position} od {progress.total}
+          </p>
+        )}
       </div>
-      <VideoPlayer
-        key={module.slug}
-        title={module.title}
-        videoUrl={module.videoUrl}
-        posterSrc={module.posterSrc}
-      />
-      {module.description && (
-        <p className={styles.description}>{module.description}</p>
+      {detail.status === 'loading' && <p role="status">Učitavanje modula...</p>}
+      {detail.status === 'error' && (
+        <div>
+          <p role="alert">Trenutno nije moguće učitati modul.</p>
+          <Button
+            onClick={() => {
+              setDetail({ status: 'loading' });
+              setCollection(null);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Pokušaj ponovo
+          </Button>
+        </div>
+      )}
+      {module && (
+        <>
+          <VideoPlayer
+            key={slug}
+            title={module.title}
+            videoUrl={module.videoUrl}
+          />
+          {module.description && (
+            <p className={styles.description}>{module.description}</p>
+          )}
+        </>
       )}
     </section>
   );
+};
+
+const ModulePage = () => {
+  const { slug = '' } = useParams();
+  return <ModuleDetail key={slug} slug={slug} />;
 };
 
 export default ModulePage;

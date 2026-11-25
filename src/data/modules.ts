@@ -1,9 +1,3 @@
-import bodyHeartIcon from '../assets/icons/Body-Heart.svg';
-import brainIcon from '../assets/icons/Brain.svg';
-import eyeIcon from '../assets/icons/Eye.svg';
-import shieldIcon from '../assets/icons/Shield.svg';
-import signpostIcon from '../assets/icons/Signpost.svg';
-import supportGroupIcon from '../assets/icons/Support-Group.svg';
 import type { Module } from '../types/module';
 
 export const modules: Module[] = [
@@ -11,38 +5,55 @@ export const modules: Module[] = [
     id: 1,
     slug: 'prepoznati',
     title: 'Prepoznati',
-    iconSrc: eyeIcon,
+    iconKey: 'eye',
+    order: 1,
+    description: '',
+    videoUrl: '',
   },
   {
     id: 2,
     slug: 'reakcije-na-stres',
     title: 'Reakcije na stres',
-    iconSrc: brainIcon,
+    iconKey: 'brain',
+    order: 2,
+    description: '',
+    videoUrl: '',
   },
   {
     id: 3,
     slug: 'licne-granice',
     title: 'Lične granice',
-    iconSrc: shieldIcon,
+    iconKey: 'shield',
+    order: 3,
     description:
       'Saznaj šta su lične granice, zašto su važne i kako ih prepoznati u svakodnevnim situacijama.',
+    videoUrl: '',
   },
   {
     id: 4,
     slug: 'tijelo-i-autonomija',
     title: 'Tijelo i autonomija',
-    iconSrc: bodyHeartIcon,
+    iconKey: 'body-heart',
+    order: 4,
+    description: '',
+    videoUrl: '',
   },
   {
     id: 5,
     slug: 'odluka-i-sigurnost',
     title: 'Odluka i sigurnost',
-    iconSrc: signpostIcon,
+    iconKey: 'signpost',
+    order: 5,
+    description: '',
+    videoUrl: '',
   },
   {
     id: 6,
     slug: 'gdje-potraziti-podrsku',
     title: 'Gdje potražiti podršku',
-    iconSrc: supportGroupIcon,
+    iconKey: 'support-group',
+    order: 6,
+    description: '',
+    videoUrl: '',
   },
 ];
