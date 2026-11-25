@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# WordPress plugin build output and packaged release archive.
+# Source (PHP) and packaging config stay in Git; only generated
+# build/package artifacts are ignored here.
+wordpress/sigurna-tacka-digital/dist
+release
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
