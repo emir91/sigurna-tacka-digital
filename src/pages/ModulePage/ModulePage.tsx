@@ -96,6 +96,8 @@ const ModuleDetail = ({ slug }: { slug: string }) => {
             key={slug}
             title={module.title}
             videoUrl={module.videoUrl}
+            videoSource={module.videoSource}
+            videoMimeType={module.videoMimeType}
           />
           {module.description && (
             <p className={styles.description}>{module.description}</p>

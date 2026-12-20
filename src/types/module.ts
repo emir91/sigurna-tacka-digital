@@ -4,6 +4,8 @@ export type Module = {
   title: string;
   description: string;
   videoUrl: string;
+  videoSource: 'youtube' | 'media' | 'none';
+  videoMimeType: string;
   iconKey: string;
   order: number;
 };

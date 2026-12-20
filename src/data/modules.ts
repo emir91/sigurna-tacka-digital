@@ -9,6 +9,8 @@ export const modules: Module[] = [
     order: 1,
     description: '',
     videoUrl: '',
+    videoSource: 'youtube',
+    videoMimeType: '',
   },
   {
     id: 2,
@@ -18,6 +20,8 @@ export const modules: Module[] = [
     order: 2,
     description: '',
     videoUrl: '',
+    videoSource: 'youtube',
+    videoMimeType: '',
   },
   {
     id: 3,
@@ -28,6 +32,8 @@ export const modules: Module[] = [
     description:
       'Saznaj šta su lične granice, zašto su važne i kako ih prepoznati u svakodnevnim situacijama.',
     videoUrl: '',
+    videoSource: 'youtube',
+    videoMimeType: '',
   },
   {
     id: 4,
@@ -37,6 +43,8 @@ export const modules: Module[] = [
     order: 4,
     description: '',
     videoUrl: '',
+    videoSource: 'youtube',
+    videoMimeType: '',
   },
   {
     id: 5,
@@ -46,6 +54,8 @@ export const modules: Module[] = [
     order: 5,
     description: '',
     videoUrl: '',
+    videoSource: 'youtube',
+    videoMimeType: '',
   },
   {
     id: 6,
@@ -55,5 +65,7 @@ export const modules: Module[] = [
     order: 6,
     description: '',
     videoUrl: '',
+    videoSource: 'youtube',
+    videoMimeType: '',
   },
 ];

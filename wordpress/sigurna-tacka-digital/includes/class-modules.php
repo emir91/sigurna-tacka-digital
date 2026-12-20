@@ -9,9 +9,12 @@ final class Modules {
 	const POST_TYPE = 'std_module';
 	const DESCRIPTION = '_std_description';
 	const VIDEO = '_std_video_url';
+	const VIDEO_SOURCE = '_std_video_source';
+	const VIDEO_ATTACHMENT = '_std_video_attachment';
 	const ICON = '_std_icon_key';
 	const SEED = '_std_seed_id';
 	const CAP_VERSION = '1';
+	const VIDEO_MIMES = array( 'video/mp4', 'video/webm', 'video/ogg' );
 
 	const ICONS = array(
 		'eye'           => 'Prepoznati',
@@ -27,6 +30,7 @@ final class Modules {
 		add_action( 'init', array( __CLASS__, 'migrate_capabilities' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'initial_order' ), 10, 2 );
 		add_action( 'add_meta_boxes_' . self::POST_TYPE, array( __CLASS__, 'add_boxes' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_media' ) );
 		add_action( 'save_post_' . self::POST_TYPE, array( __CLASS__, 'save' ), 10, 2 );
 		add_filter( 'manage_' . self::POST_TYPE . '_posts_columns', array( __CLASS__, 'columns' ) );
 		add_action( 'manage_' . self::POST_TYPE . '_posts_custom_column', array( __CLASS__, 'column' ), 10, 2 );
@@ -98,17 +102,78 @@ final class Modules {
 		add_meta_box( 'std_module_fields', 'Podaci o modulu', array( __CLASS__, 'fields' ), self::POST_TYPE, 'normal', 'high' );
 	}
 
+	public static function enqueue_media( $hook ) {
+		$screen = get_current_screen();
+		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! $screen || self::POST_TYPE !== $screen->post_type ) {
+			return;
+		}
+		wp_enqueue_media();
+		wp_enqueue_script( 'std-module-media', SIGURNA_TACKA_DIGITAL_URL . 'assets/module-media.js', array( 'media-views' ), SIGURNA_TACKA_DIGITAL_VERSION, true );
+	}
+
+	public static function attachment_video( $id ) {
+		if ( ( ! is_string( $id ) && ! is_int( $id ) ) ||
+			! preg_match( '/^[1-9][0-9]{0,18}$/D', (string) $id ) || (string) (int) $id !== (string) $id ) {
+			return null;
+		}
+		$post = get_post( (int) $id );
+		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status ) {
+			return null;
+		}
+		$mime = get_post_mime_type( (int) $id );
+		if ( ! in_array( $mime, self::VIDEO_MIMES, true ) ) {
+			return null;
+		}
+		$url = wp_get_attachment_url( (int) $id );
+		$parts = is_string( $url ) ? wp_parse_url( $url ) : false;
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || empty( $parts['scheme'] ) ||
+			! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) ||
+			isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return null;
+		}
+		return array( 'url' => $url, 'mime' => $mime );
+	}
+
+	public static function video_data( $post_id ) {
+		$source = get_post_meta( $post_id, self::VIDEO_SOURCE, true );
+		if ( '' === $source || 'youtube' === $source ) {
+			$url = get_post_meta( $post_id, self::VIDEO, true );
+			return array( 'source' => 'youtube', 'url' => is_string( $url ) && self::valid_video( $url ) ? $url : '', 'mime' => '' );
+		}
+		if ( 'media' === $source ) {
+			$video = self::attachment_video( get_post_meta( $post_id, self::VIDEO_ATTACHMENT, true ) );
+			return array( 'source' => 'media', 'url' => $video ? $video['url'] : '', 'mime' => $video ? $video['mime'] : '' );
+		}
+		return array( 'source' => 'none', 'url' => '', 'mime' => '' );
+	}
+
 	public static function fields( $post ) {
 		wp_nonce_field( 'std_save_module', 'std_module_nonce' );
 		$description = get_post_meta( $post->ID, self::DESCRIPTION, true );
 		$video = get_post_meta( $post->ID, self::VIDEO, true );
+		$source = get_post_meta( $post->ID, self::VIDEO_SOURCE, true );
+		$attachment = get_post_meta( $post->ID, self::VIDEO_ATTACHMENT, true );
+		$file = self::attachment_video( $attachment ) ? get_attached_file( (int) $attachment ) : '';
+		$filename = is_string( $file ) && '' !== $file ? wp_basename( $file ) : '';
 		$icon = get_post_meta( $post->ID, self::ICON, true );
 		?>
 		<p>Slug<br><?php post_slug_meta_box( $post ); ?></p>
 		<p><label for="std-description">Kratak opis</label><br>
 			<textarea id="std-description" name="std_description" rows="4" class="large-text"><?php echo esc_textarea( $description ); ?></textarea></p>
-		<p><label for="std-video">Video (YouTube URL, opcionalno)</label><br>
+		<p><label for="std-video-source">Izvor videa</label><br>
+			<select id="std-video-source" name="std_video_source">
+				<option value="youtube" <?php selected( $source ?: 'youtube', 'youtube' ); ?>>YouTube</option>
+				<option value="media" <?php selected( $source, 'media' ); ?>>Media Library</option>
+			</select></p>
+		<p id="std-youtube-fields"><label for="std-video">Video (YouTube URL, opcionalno)</label><br>
 			<input id="std-video" name="std_video" type="url" class="large-text" value="<?php echo esc_attr( $video ); ?>"></p>
+		<div id="std-media-fields">
+			<input id="std-video-attachment" name="std_video_attachment" type="hidden" value="<?php echo esc_attr( $attachment ); ?>">
+			<p><span id="std-video-filename"><?php echo esc_html( $filename ?: 'Video nije odabran ili nije dostupan.' ); ?></span></p>
+			<p><button type="button" class="button" id="std-select-video">Odaberi video</button>
+			<button type="button" class="button" id="std-remove-video">Ukloni video</button></p>
+			<p>Podržani formati: MP4, WebM i Ogg.</p>
+		</div>
 		<p><label for="std-icon">Ikona</label><br>
 			<select id="std-icon" name="std_icon">
 				<?php foreach ( self::ICONS as $key => $label ) : ?>
@@ -176,6 +241,25 @@ final class Modules {
 				$errors[] = 'Video URL nije važeći. Koristite podržanu YouTube adresu.';
 			}
 		}
+		$source = isset( $_POST['std_video_source'] ) && is_string( $_POST['std_video_source'] ) ? wp_unslash( $_POST['std_video_source'] ) : null;
+		$attachment = isset( $_POST['std_video_attachment'] ) && is_string( $_POST['std_video_attachment'] ) ? wp_unslash( $_POST['std_video_attachment'] ) : null;
+		$source_valid = null === $source || in_array( $source, array( 'youtube', 'media' ), true );
+		$existing_attachment = get_post_meta( $post_id, self::VIDEO_ATTACHMENT, true );
+		$attachment_valid = null === $attachment || '' === $attachment ||
+			( preg_match( '/^[1-9][0-9]{0,18}$/D', $attachment ) && (string) (int) $attachment === $attachment &&
+				( (string) $existing_attachment === $attachment || self::attachment_video( $attachment ) ) );
+		if ( isset( $_POST['std_video_source'] ) && ( null === $source || ! $source_valid ) ) {
+			$errors[] = 'Izvor videa nije važeći.';
+		} elseif ( isset( $_POST['std_video_attachment'] ) && ( null === $attachment || ! $attachment_valid ) ) {
+			$errors[] = 'Odabrani video nije dostupan ili nije podržan. Odaberite MP4, WebM ili Ogg video.';
+		} else {
+			if ( null !== $source ) {
+				update_post_meta( $post_id, self::VIDEO_SOURCE, $source );
+			}
+			if ( null !== $attachment ) {
+				update_post_meta( $post_id, self::VIDEO_ATTACHMENT, '' === $attachment ? '' : (int) $attachment );
+			}
+		}
 		if ( isset( $_POST['std_icon'] ) ) {
 			$icon = is_string( $_POST['std_icon'] ) ? sanitize_text_field( wp_unslash( $_POST['std_icon'] ) ) : '';
 			if ( isset( self::ICONS[ $icon ] ) ) {
@@ -229,8 +313,8 @@ final class Modules {
 		if ( 'std_order' === $column ) {
 			echo esc_html( max( 1, (int) get_post_field( 'menu_order', $post_id ) ) );
 		} elseif ( 'std_video' === $column ) {
-			$video = get_post_meta( $post_id, self::VIDEO, true );
-			echo esc_html( is_string( $video ) && '' !== $video && self::valid_video( $video ) ? 'Dostupan' : 'Nedostaje' );
+			$video = self::video_data( $post_id );
+			echo esc_html( '' !== $video['url'] ? 'Dostupan' : 'Nedostaje' );
 		} elseif ( 'std_status' === $column ) {
 			$status = get_post_status_object( get_post_status( $post_id ) );
 			echo esc_html( $status ? $status->label : '' );

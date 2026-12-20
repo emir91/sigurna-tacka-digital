@@ -55,14 +55,16 @@ final class Modules_API {
 
 	private static function format( $post ) {
 		$description = get_post_meta( $post->ID, Modules::DESCRIPTION, true );
-		$video = get_post_meta( $post->ID, Modules::VIDEO, true );
+		$video = Modules::video_data( $post->ID );
 		$icon = get_post_meta( $post->ID, Modules::ICON, true );
 		return array(
 			'id' => (int) $post->ID,
 			'slug' => $post->post_name,
 			'title' => wp_strip_all_tags( $post->post_title ),
 			'description' => is_string( $description ) ? wp_strip_all_tags( $description ) : '',
-			'videoUrl' => is_string( $video ) && Modules::valid_video( $video ) ? $video : '',
+			'videoUrl' => $video['url'],
+			'videoSource' => $video['source'],
+			'videoMimeType' => $video['mime'],
 			'iconKey' => is_string( $icon ) && isset( Modules::ICONS[ $icon ] ) ? $icon : 'eye',
 			'order' => max( 1, (int) $post->menu_order ),
 		);

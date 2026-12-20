@@ -172,6 +172,15 @@ Video may be blank or an HTTPS YouTube URL in one of these forms (with an
 `https://youtu.be/VIDEO_ID`, or `https://www.youtube.com/embed/VIDEO_ID`.
 The non-`www` youtube.com host is also supported.
 
+Alternatively, in **Izvor videa** select **Media Library**, choose **Odaberi
+video**, select an existing MP4, WebM or Ogg video, and save or publish the
+module. Open the published module and verify playback in the target browsers.
+**Ukloni video** clears the module's selection on save; it does not delete the
+library file. Selecting a different source preserves the other source's saved
+selection. Existing modules continue to use YouTube until the source is
+changed. Deleted or unavailable attachments display the missing-video state;
+playback and browser codec support must be verified with the actual file.
+
 ## 10. Read-only API
 
 Use the site's WordPress REST API base URL (normally `/wp-json/`; on sites
@@ -186,7 +195,7 @@ When displaying a URL from PHP, use WordPress to generate it, for example
 The list response is:
 
 ```json
-{"items":[{"id":123,"slug":"licne-granice","title":"Lične granice","description":"...","videoUrl":"","iconKey":"shield","order":3}],"total":1}
+{"items":[{"id":123,"slug":"licne-granice","title":"Lične granice","description":"...","videoUrl":"","videoSource":"youtube","videoMimeType":"","iconKey":"shield","order":3}],"total":1}
 ```
 
 The detail route returns the same object without the list wrapper. Both routes
@@ -195,6 +204,10 @@ even to logged-in administrators. An unknown or non-public slug returns 404;
 an empty list returns `{"items":[],"total":0}`. Results are ordered by order,
 then ID. Missing descriptions and video URLs are empty strings, and missing or
 invalid icons fall back to `eye`.
+`videoSource` is `youtube`, `media`, or `none` for invalid stored source
+metadata. `videoUrl` is the effective YouTube or server-resolved attachment
+URL; `videoMimeType` is set for available Media Library videos. Missing
+attachments return empty URL and MIME fields, without falling back to YouTube.
 
 The app page supplies an `application/json` configuration element generated
 with WordPress `rest_url()`. It contains the collection URL and a detail URL

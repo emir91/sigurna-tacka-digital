@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer } from 'vite';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 let server;
 let config;
 let api;
 let icons;
 let position;
+let VideoPlayer;
 const originalFetch = globalThis.fetch;
 const originalDocument = globalThis.document;
 
@@ -16,6 +19,8 @@ const item = (id = 42, order = 3) => ({
   title: 'Lične granice',
   description: '',
   videoUrl: '',
+  videoSource: 'youtube',
+  videoMimeType: '',
   iconKey: 'shield',
   order,
 });
@@ -35,6 +40,7 @@ before(async () => {
   api = await server.ssrLoadModule('/src/utils/modulesApi.ts');
   icons = await server.ssrLoadModule('/src/utils/moduleIcons.ts');
   position = await server.ssrLoadModule('/src/utils/modulePosition.ts');
+  VideoPlayer = (await server.ssrLoadModule('/src/components/VideoPlayer/VideoPlayer.tsx')).default;
   globalThis.document = {
     getElementById: () => ({ textContent: JSON.stringify(urls) }),
   };
@@ -141,6 +147,31 @@ test('unknown icon uses local fallback and positions use list index, not databas
     total: 2,
   });
   assert.equal(position.getModulePosition([item()], 7), null);
+});
+
+test('validates media response fields and renders the selected player', () => {
+  const media = { ...item(), videoSource: 'media', videoUrl: 'https://example.test/video.mp4', videoMimeType: 'video/mp4' };
+  assert.equal(api.isModule(media), true);
+  assert.equal(api.isModule({ ...media, videoUrl: '', videoMimeType: '' }), true);
+  assert.equal(api.isModule({ ...media, videoMimeType: 'image/png' }), false);
+  assert.equal(api.isModule({ ...media, videoUrl: 'javascript:alert(1)' }), false);
+  assert.equal(api.isModule({ ...media, videoSource: 'unknown' }), false);
+  assert.equal(api.isModule({ ...media, videoSource: 'none' }), false);
+  const props = { title: media.title, videoSource: media.videoSource, videoUrl: media.videoUrl, videoMimeType: media.videoMimeType };
+  const markup = renderToStaticMarkup(createElement(VideoPlayer, props));
+  assert.match(markup, /<video/);
+  assert.match(markup, /controls=""/);
+  assert.match(markup, /playsInline=""/i);
+  assert.match(markup, /preload="metadata"/);
+  assert.match(markup, /type="video\/mp4"/);
+  assert.doesNotMatch(markup, /autoplay/i);
+  const youtube = { ...props, videoSource: 'youtube', videoMimeType: '', videoUrl: 'https://youtu.be/abcDEF12_-3' };
+  const youtubeMarkup = renderToStaticMarkup(createElement(VideoPlayer, youtube));
+  assert.match(youtubeMarkup, /Pokreni video/);
+  assert.doesNotMatch(youtubeMarkup, /<iframe|youtube-nocookie/);
+  assert.match(renderToStaticMarkup(createElement(VideoPlayer, { ...props, videoUrl: '', videoMimeType: '' })), /Video će uskoro biti dostupan/);
+  assert.notEqual(VideoPlayer(props).key, VideoPlayer(youtube).key);
+  assert.notEqual(VideoPlayer(props).key, VideoPlayer({ ...props, videoUrl: 'https://example.test/other.mp4' }).key);
 });
 
 test('request passes through cancellation instead of reporting an API error', async () => {

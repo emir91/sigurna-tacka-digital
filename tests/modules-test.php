@@ -24,6 +24,12 @@ function is_wp_error( $value ) { return false; }
 function set_transient( $key, $value, $duration ) { global $notice; $notice = $value; }
 function get_current_user_id() { return 1; }
 function get_post_meta( $id, $key, $single ) { global $api_meta; return $api_meta[ $id ][ $key ] ?? ''; }
+function get_post( $id ) {
+	global $attachments;
+	return $attachments[ (int) $id ] ?? null;
+}
+function get_post_mime_type( $id ) { global $attachments; return $attachments[ (int) $id ]->post_mime_type ?? ''; }
+function wp_get_attachment_url( $id ) { global $attachments; return $attachments[ (int) $id ]->url ?? false; }
 function wp_strip_all_tags( $value ) { return strip_tags( $value ); }
 function sanitize_title( $value ) { return strtolower( trim( $value ) ); }
 function rest_ensure_response( $value ) { return $value; }
@@ -63,6 +69,11 @@ function expect( $condition, $message ) {
 use SigurnaTackaDigital\Modules;
 use SigurnaTackaDigital\Modules_API;
 
+$attachments = array(
+	21 => (object) array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'video/mp4', 'url' => 'https://example.test/uploads/video.mp4' ),
+	22 => (object) array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg', 'url' => 'https://example.test/uploads/image.jpg' ),
+	23 => (object) array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_mime_type' => 'video/mp4', 'url' => 'https://example.test/uploads/deleted.mp4' ),
+);
 $response = new class {
 	public $headers = array();
 	public function header( $name, $value ) { $this->headers[ $name ] = $value; }
@@ -125,6 +136,36 @@ $_POST['std_module_nonce'] = 'invalid';
 Modules::save( 1, $post );
 expect( '' === $meta[ Modules::VIDEO ], 'Invalid nonce changed metadata' );
 
+$notice = null;
+$_POST = array( 'std_module_nonce' => 'valid', 'std_video_source' => 'media', 'std_video_attachment' => '21' );
+Modules::save( 1, $post );
+expect( 'media' === $meta[ Modules::VIDEO_SOURCE ] && '21' === (string) $meta[ Modules::VIDEO_ATTACHMENT ], 'Media selection not saved' );
+foreach ( array( '22', '23', '999', '-1', '21abc', array( '21' ) ) as $bad ) {
+	$notice = null;
+	$_POST = array( 'std_module_nonce' => 'valid', 'std_video_source' => 'youtube', 'std_video_attachment' => $bad );
+	Modules::save( 1, $post );
+	expect( 'media' === $meta[ Modules::VIDEO_SOURCE ] && '21' === (string) $meta[ Modules::VIDEO_ATTACHMENT ] && 'error' === $notice['type'], 'Invalid attachment overwrote valid selection' );
+}
+$_POST = array( 'std_module_nonce' => 'valid', 'std_video_source' => 'other', 'std_video_attachment' => '' );
+Modules::save( 1, $post );
+expect( 'media' === $meta[ Modules::VIDEO_SOURCE ] && '21' === (string) $meta[ Modules::VIDEO_ATTACHMENT ], 'Invalid source overwrote selection' );
+$_POST = array( 'std_module_nonce' => 'valid', 'std_video_source' => 'media', 'std_video_attachment' => '' );
+Modules::save( 1, $post );
+expect( '' === $meta[ Modules::VIDEO_ATTACHMENT ] && isset( $attachments[21] ), 'Clearing selection failed or removed attachment' );
+$can_edit = false;
+$_POST = array( 'std_module_nonce' => 'valid', 'std_video_source' => 'youtube', 'std_video_attachment' => '21' );
+Modules::save( 1, $post );
+expect( 'media' === $meta[ Modules::VIDEO_SOURCE ] && '' === $meta[ Modules::VIDEO_ATTACHMENT ], 'Unauthorized media save changed metadata' );
+$can_edit = true;
+$_POST['std_module_nonce'] = 'invalid';
+Modules::save( 1, $post );
+expect( 'media' === $meta[ Modules::VIDEO_SOURCE ], 'Invalid nonce changed source' );
+
+$api_meta = array( 1 => array( Modules::VIDEO_ATTACHMENT => '999' ) );
+$_POST = array( 'std_module_nonce' => 'valid', 'std_video_source' => 'youtube', 'std_video_attachment' => '999' );
+Modules::save( 1, $post );
+expect( 'youtube' === $meta[ Modules::VIDEO_SOURCE ] && '999' === (string) $meta[ Modules::VIDEO_ATTACHMENT ], 'Missing existing attachment prevented source change' );
+
 $fixtures = array();
 $api_meta = array();
 expect( array( 'items' => array(), 'total' => 0 ) === Modules_API::list_modules(), 'Empty list contract failed' );
@@ -145,9 +186,16 @@ foreach ( array(
 	);
 }
 $api_meta[2] = array( Modules::ICON => 'invalid', Modules::DESCRIPTION => '<b>Plain</b>' );
+$api_meta[4] = array( Modules::VIDEO => 'https://youtu.be/abcDEF12_-3' );
+$api_meta[9] = array( Modules::VIDEO_SOURCE => 'media', Modules::VIDEO_ATTACHMENT => '21', Modules::VIDEO => 'https://youtu.be/abcDEF12_-3' );
+$api_meta[20] = array( Modules::VIDEO_SOURCE => 'media', Modules::VIDEO_ATTACHMENT => '999', Modules::VIDEO => 'https://youtu.be/abcDEF12_-3' );
 $list = Modules_API::list_modules();
 expect( 4 === $list['total'] && array( 2, 4, 20, 9 ) === array_column( $list['items'], 'id' ), 'Public filtering or ordering failed' );
 expect( 'eye' === $list['items'][0]['iconKey'] && 'Plain' === $list['items'][0]['description'] && 'Title' === $list['items'][0]['title'], 'Public response sanitization failed' );
+expect( 'youtube' === $list['items'][1]['videoSource'] && 'https://youtu.be/abcDEF12_-3' === $list['items'][1]['videoUrl'] && '' === $list['items'][1]['videoMimeType'], 'Legacy YouTube response failed' );
+expect( 'media' === $list['items'][2]['videoSource'] && '' === $list['items'][2]['videoUrl'] && '' === $list['items'][2]['videoMimeType'], 'Missing attachment fell back to YouTube' );
+expect( 'media' === $list['items'][3]['videoSource'] && 'https://example.test/uploads/video.mp4' === $list['items'][3]['videoUrl'] && 'video/mp4' === $list['items'][3]['videoMimeType'], 'Media response failed' );
+expect( $list['items'][3] === Modules_API::get_module( array( 'slug' => 'last' ) ), 'Detail and list video responses differ' );
 foreach ( array( 'draft', 'private', 'future', 'trash', 'protected', 'missing' ) as $slug ) {
 	$result = Modules_API::get_module( array( 'slug' => $slug ) );
 	expect( $result instanceof WP_Error && 404 === $result->data['status'], 'Non-public slug did not return 404: ' . $slug );

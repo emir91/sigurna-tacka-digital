@@ -13,6 +13,15 @@ export class ModuleApiError extends Error {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const isHttpUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+};
+
 export const isModule = (value: unknown): value is Module =>
   isRecord(value) &&
   typeof value.id === 'number' &&
@@ -23,6 +32,12 @@ export const isModule = (value: unknown): value is Module =>
   typeof value.title === 'string' &&
   typeof value.description === 'string' &&
   typeof value.videoUrl === 'string' &&
+  (value.videoSource === 'youtube' || value.videoSource === 'media' || value.videoSource === 'none') &&
+  typeof value.videoMimeType === 'string' &&
+  (value.videoSource === 'media'
+    ? (value.videoUrl === '' && value.videoMimeType === '') ||
+      (['video/mp4', 'video/webm', 'video/ogg'].includes(value.videoMimeType) && isHttpUrl(value.videoUrl))
+    : value.videoMimeType === '' && (value.videoSource !== 'none' || value.videoUrl === '')) &&
   typeof value.iconKey === 'string' &&
   typeof value.order === 'number' &&
   Number.isSafeInteger(value.order) &&
