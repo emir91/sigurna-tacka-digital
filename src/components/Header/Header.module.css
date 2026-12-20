@@ -18,7 +18,7 @@
   object-fit: contain;
 }
 
-.menuButton {
+:global(#root) .menuButton {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -31,11 +31,11 @@
   transition: opacity 0.2s ease;
 }
 
-.menuButton:hover {
+:global(#root) .menuButton:hover {
   opacity: 0.8;
 }
 
-.menuButton:focus-visible {
+:global(#root) .menuButton:focus-visible {
   outline: 3px solid var(--color-brand);
   outline-offset: 4px;
 }

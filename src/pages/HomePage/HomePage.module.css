@@ -5,7 +5,7 @@
   min-width: 0;
 }
 
-.heading {
+:global(#root) .heading {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -31,7 +31,7 @@
   object-fit: contain;
 }
 
-.description {
+:global(#root) .description {
   margin: 0;
   color: var(--color-text);
   font-family: var(--font-family);

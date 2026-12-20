@@ -12,7 +12,7 @@
   min-width: 0;
 }
 
-.title {
+:global(#root) .title {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-page);
@@ -20,7 +20,7 @@
   line-height: var(--line-height-page);
 }
 
-.progress {
+:global(#root) .progress {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-small);
@@ -28,7 +28,7 @@
   line-height: var(--line-height-small);
 }
 
-.description {
+:global(#root) .description {
   margin: 0;
   white-space: pre-line;
   color: var(--color-text);
@@ -37,7 +37,7 @@
   line-height: var(--line-height-body);
 }
 
-.workbookLink {
+:global(#root) .workbookLink {
   align-self: flex-start;
   max-width: 100%;
   color: var(--color-brand);

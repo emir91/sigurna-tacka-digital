@@ -1,4 +1,4 @@
-.card {
+:global(#root) .card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -15,11 +15,11 @@
   text-decoration: none;
 }
 
-.card:hover {
+:global(#root) .card:hover {
   box-shadow: 0 3px 12px rgb(37 69 130 / 14%);
 }
 
-.card:focus-visible {
+:global(#root) .card:focus-visible {
   outline: 3px solid var(--color-brand);
   outline-offset: 3px;
 }
@@ -31,7 +31,7 @@
   object-fit: contain;
 }
 
-.title {
+:global(#root) .title {
   width: 100%;
   min-width: 0;
   margin: 0;

@@ -32,7 +32,7 @@
   object-fit: cover;
 }
 
-.playButton {
+:global(#root) .playButton {
   position: relative;
   z-index: 1;
   display: grid;
@@ -47,7 +47,7 @@
   cursor: pointer;
 }
 
-.playButton:focus-visible {
+:global(#root) .playButton:focus-visible {
   outline: 3px solid var(--color-brand);
   outline-offset: 4px;
   box-shadow: 0 0 0 6px var(--color-background);

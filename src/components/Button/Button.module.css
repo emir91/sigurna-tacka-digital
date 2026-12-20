@@ -1,4 +1,4 @@
-.button {
+:global(#root) .button {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -25,40 +25,40 @@
     transform 160ms ease;
 }
 
-.primary {
+:global(#root) .primary {
   background-color: var(--color-brand);
   color: #fff;
 }
 
-.primary:hover:not(:disabled) {
+:global(#root) .primary:hover:not(:disabled) {
   filter: brightness(0.9);
 }
 
-.secondary {
+:global(#root) .secondary {
   border-color: var(--color-brand);
   background-color: transparent;
   color: var(--color-brand);
 }
 
-.secondary:hover:not(:disabled) {
+:global(#root) .secondary:hover:not(:disabled) {
   background-color: var(--color-surface);
 }
 
-.button:active:not(:disabled) {
+:global(#root) .button:active:not(:disabled) {
   transform: translateY(1px);
 }
 
-.button:focus-visible {
+:global(#root) .button:focus-visible {
   outline: 3px solid var(--color-brand);
   outline-offset: 4px;
 }
 
-.button:disabled {
+:global(#root) .button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.fullWidth {
+:global(#root) .fullWidth {
   width: 100%;
 }
 

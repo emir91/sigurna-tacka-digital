@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-.title {
+:global(#root) .title {
   margin: 0;
   max-width: 100%;
   color: var(--color-text);
@@ -16,15 +16,15 @@
   overflow-wrap: anywhere;
 }
 
-.body,
-.phones {
+:global(#root) .body,
+:global(#root) .phones {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
 }
 
-.link {
+:global(#root) .link {
   max-width: 100%;
   color: var(--color-brand);
   font-size: var(--font-size-body);

@@ -96,11 +96,12 @@ behavior are unaffected by the slug itself.
   template.
 
 **Theme/plugin CSS conflicts must still be verified in the target WordPress
-environment.** This plugin's styles are not scoped behind a strict reset, and
-the active theme's global styles are not removed from the app page (the
-standard `wp_head()`/`wp_footer()` hooks still run). A `sigurna-tacka-digital-app`
-class is added to `<body>` on the app page only, so conflicting theme/plugin
-CSS can be scoped against it if needed after reviewing the real site.
+environment.** The app's base styles are scoped to the app body class and
+root, but theme and plugin styles remain loaded and can still override them,
+especially with highly specific or `!important` rules. Standard WordPress hooks
+and the admin bar remain in place. If conflicts persist, inspect the loaded
+styles and handles before making a targeted change; no theme styles are
+automatically dequeued.
 
 ## 5. Testing in WordPress Playground
 
