@@ -30,6 +30,7 @@ $sigurna_tacka_build_ready = Manifest::is_available();
 		array(
 			'modulesUrl' => rest_url( 'sigurna-tacka/v1/modules' ),
 			'moduleUrlTemplate' => rest_url( 'sigurna-tacka/v1/modules/__STD_MODULE_SLUG__' ),
+			'qrConfirmUrl' => rest_url( 'sigurna-tacka/v1/qr/confirm' ),
 		),
 		JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 	);

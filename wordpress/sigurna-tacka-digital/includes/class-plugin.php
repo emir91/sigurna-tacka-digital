@@ -42,5 +42,6 @@ final class Plugin {
 		Assets::init();
 		Modules::init();
 		Modules_API::init();
+		QR_Visits::init();
 	}
 }

@@ -46,12 +46,28 @@ export const parseApiConfig = (value: unknown): ApiConfig => {
   };
 };
 
-export const readApiConfig = (): ApiConfig => {
+const readRuntimeConfig = (): unknown => {
   const element = document.getElementById('std-api-config');
   if (!element?.textContent) {
     throw new Error('Missing API configuration');
   }
-  return parseApiConfig(JSON.parse(element.textContent) as unknown);
+  return JSON.parse(element.textContent) as unknown;
+};
+
+export const readApiConfig = (): ApiConfig => parseApiConfig(readRuntimeConfig());
+
+export const readQrConfirmUrl = (): string => {
+  const config = readRuntimeConfig();
+  if (
+    typeof config !== 'object' ||
+    config === null ||
+    !('qrConfirmUrl' in config) ||
+    typeof config.qrConfirmUrl !== 'string' ||
+    !isHttpUrl(config.qrConfirmUrl)
+  ) {
+    throw new Error('Invalid QR configuration');
+  }
+  return config.qrConfirmUrl;
 };
 
 export const moduleDetailUrl = (config: ApiConfig, slug: string): string =>

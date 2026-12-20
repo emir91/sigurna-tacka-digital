@@ -9,6 +9,7 @@
     "build:wp": "tsc -b && vite build --config vite.wp.config.ts",
     "lint": "oxlint",
     "test:modules": "node --test tests/modules-api.test.mjs",
+    "test:qr": "node --test tests/qr-visit.test.mjs",
     "preview": "vite preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
