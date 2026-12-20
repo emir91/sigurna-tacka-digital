@@ -65,6 +65,7 @@ final class Modules_API {
 			'videoUrl' => $video['url'],
 			'videoSource' => $video['source'],
 			'videoMimeType' => $video['mime'],
+			'workbook' => Modules::attachment_pdf( get_post_meta( $post->ID, Modules::PDF_ATTACHMENT, true ) ),
 			'iconKey' => is_string( $icon ) && isset( Modules::ICONS[ $icon ] ) ? $icon : 'eye',
 			'order' => max( 1, (int) $post->menu_order ),
 		);

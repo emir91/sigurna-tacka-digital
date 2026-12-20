@@ -30,6 +30,8 @@ function get_post( $id ) {
 }
 function get_post_mime_type( $id ) { global $attachments; return $attachments[ (int) $id ]->post_mime_type ?? ''; }
 function wp_get_attachment_url( $id ) { global $attachments; return $attachments[ (int) $id ]->url ?? false; }
+function get_attached_file( $id ) { global $attachments; return $attachments[ (int) $id ]->file ?? false; }
+function wp_basename( $path ) { return basename( str_replace( '\\', '/', $path ) ); }
 function wp_strip_all_tags( $value ) { return strip_tags( $value ); }
 function sanitize_title( $value ) { return strtolower( trim( $value ) ); }
 function rest_ensure_response( $value ) { return $value; }
@@ -73,6 +75,8 @@ $attachments = array(
 	21 => (object) array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'video/mp4', 'url' => 'https://example.test/uploads/video.mp4' ),
 	22 => (object) array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg', 'url' => 'https://example.test/uploads/image.jpg' ),
 	23 => (object) array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_mime_type' => 'video/mp4', 'url' => 'https://example.test/uploads/deleted.mp4' ),
+	24 => (object) array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'application/pdf', 'url' => 'https://example.test/uploads/workbook.pdf', 'file' => '/uploads/workbook.pdf' ),
+	25 => (object) array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_mime_type' => 'application/pdf', 'url' => 'https://example.test/uploads/old.pdf', 'file' => '/uploads/old.pdf' ),
 );
 $response = new class {
 	public $headers = array();
@@ -166,6 +170,32 @@ $_POST = array( 'std_module_nonce' => 'valid', 'std_video_source' => 'youtube', 
 Modules::save( 1, $post );
 expect( 'youtube' === $meta[ Modules::VIDEO_SOURCE ] && '999' === (string) $meta[ Modules::VIDEO_ATTACHMENT ], 'Missing existing attachment prevented source change' );
 
+$api_meta = array();
+$notice = null;
+$_POST = array( 'std_module_nonce' => 'valid', 'std_pdf_attachment' => '24' );
+Modules::save( 1, $post );
+expect( '24' === (string) $meta[ Modules::PDF_ATTACHMENT ], 'PDF selection not saved' );
+foreach ( array( '21', '22', '25', '999', '24abc', array( '24' ) ) as $bad ) {
+	$notice = null;
+	$_POST = array( 'std_module_nonce' => 'valid', 'std_pdf_attachment' => $bad );
+	Modules::save( 1, $post );
+	expect( '24' === (string) $meta[ Modules::PDF_ATTACHMENT ] && 'error' === $notice['type'], 'Invalid PDF overwrote valid selection' );
+}
+$_POST = array( 'std_module_nonce' => 'valid', 'std_description' => 'Opis' );
+Modules::save( 1, $post );
+expect( '24' === (string) $meta[ Modules::PDF_ATTACHMENT ], 'Unrelated save erased PDF' );
+$can_edit = false;
+$_POST = array( 'std_module_nonce' => 'valid', 'std_pdf_attachment' => '' );
+Modules::save( 1, $post );
+expect( '24' === (string) $meta[ Modules::PDF_ATTACHMENT ], 'Unauthorized PDF removal succeeded' );
+$can_edit = true;
+$_POST['std_module_nonce'] = 'invalid';
+Modules::save( 1, $post );
+expect( '24' === (string) $meta[ Modules::PDF_ATTACHMENT ], 'Invalid nonce removed PDF' );
+$_POST['std_module_nonce'] = 'valid';
+Modules::save( 1, $post );
+expect( '' === $meta[ Modules::PDF_ATTACHMENT ] && isset( $attachments[24] ), 'PDF removal deleted or failed to unlink attachment' );
+
 $fixtures = array();
 $api_meta = array();
 expect( array( 'items' => array(), 'total' => 0 ) === Modules_API::list_modules(), 'Empty list contract failed' );
@@ -189,12 +219,17 @@ $api_meta[2] = array( Modules::ICON => 'invalid', Modules::DESCRIPTION => '<b>Pl
 $api_meta[4] = array( Modules::VIDEO => 'https://youtu.be/abcDEF12_-3' );
 $api_meta[9] = array( Modules::VIDEO_SOURCE => 'media', Modules::VIDEO_ATTACHMENT => '21', Modules::VIDEO => 'https://youtu.be/abcDEF12_-3' );
 $api_meta[20] = array( Modules::VIDEO_SOURCE => 'media', Modules::VIDEO_ATTACHMENT => '999', Modules::VIDEO => 'https://youtu.be/abcDEF12_-3' );
+$api_meta[9][ Modules::PDF_ATTACHMENT ] = '24';
+$api_meta[20][ Modules::PDF_ATTACHMENT ] = '25';
+$api_meta[4][ Modules::PDF_ATTACHMENT ] = '21';
 $list = Modules_API::list_modules();
 expect( 4 === $list['total'] && array( 2, 4, 20, 9 ) === array_column( $list['items'], 'id' ), 'Public filtering or ordering failed' );
 expect( 'eye' === $list['items'][0]['iconKey'] && 'Plain' === $list['items'][0]['description'] && 'Title' === $list['items'][0]['title'], 'Public response sanitization failed' );
 expect( 'youtube' === $list['items'][1]['videoSource'] && 'https://youtu.be/abcDEF12_-3' === $list['items'][1]['videoUrl'] && '' === $list['items'][1]['videoMimeType'], 'Legacy YouTube response failed' );
 expect( 'media' === $list['items'][2]['videoSource'] && '' === $list['items'][2]['videoUrl'] && '' === $list['items'][2]['videoMimeType'], 'Missing attachment fell back to YouTube' );
 expect( 'media' === $list['items'][3]['videoSource'] && 'https://example.test/uploads/video.mp4' === $list['items'][3]['videoUrl'] && 'video/mp4' === $list['items'][3]['videoMimeType'], 'Media response failed' );
+expect( array( 'url' => 'https://example.test/uploads/workbook.pdf', 'filename' => 'workbook.pdf' ) === $list['items'][3]['workbook'], 'PDF response failed' );
+expect( null === $list['items'][2]['workbook'] && null === $list['items'][1]['workbook'] && null === $list['items'][0]['workbook'], 'Missing, non-PDF or trashed attachment should be null' );
 expect( $list['items'][3] === Modules_API::get_module( array( 'slug' => 'last' ) ), 'Detail and list video responses differ' );
 foreach ( array( 'draft', 'private', 'future', 'trash', 'protected', 'missing' ) as $slug ) {
 	$result = Modules_API::get_module( array( 'slug' => $slug ) );

@@ -34,3 +34,30 @@
     filename.textContent = 'Video nije odabran.';
   });
 })();
+
+(function () {
+  const attachment = document.getElementById('std-pdf-attachment');
+  const filename = document.getElementById('std-pdf-filename');
+  const select = document.getElementById('std-select-pdf');
+  const remove = document.getElementById('std-remove-pdf');
+  if (!attachment || !filename || !select || !remove) return;
+
+  select.addEventListener('click', () => {
+    const picker = wp.media({
+      title: 'Odaberi PDF',
+      button: { text: 'Odaberi PDF' },
+      library: { type: 'application/pdf' },
+      multiple: false,
+    });
+    picker.on('select', () => {
+      const item = picker.state().get('selection').first().toJSON();
+      attachment.value = String(item.id);
+      filename.textContent = item.filename || item.title;
+    });
+    picker.open();
+  });
+  remove.addEventListener('click', () => {
+    attachment.value = '';
+    filename.textContent = 'PDF nije odabran.';
+  });
+})();

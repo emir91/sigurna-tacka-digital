@@ -11,6 +11,7 @@ final class Modules {
 	const VIDEO = '_std_video_url';
 	const VIDEO_SOURCE = '_std_video_source';
 	const VIDEO_ATTACHMENT = '_std_video_attachment';
+	const PDF_ATTACHMENT = '_std_pdf_attachment';
 	const ICON = '_std_icon_key';
 	const SEED = '_std_seed_id';
 	const CAP_VERSION = '1';
@@ -112,6 +113,10 @@ final class Modules {
 	}
 
 	public static function attachment_video( $id ) {
+		return self::attachment_data( $id, self::VIDEO_MIMES );
+	}
+
+	private static function attachment_data( $id, $mimes ) {
 		if ( ( ! is_string( $id ) && ! is_int( $id ) ) ||
 			! preg_match( '/^[1-9][0-9]{0,18}$/D', (string) $id ) || (string) (int) $id !== (string) $id ) {
 			return null;
@@ -121,7 +126,7 @@ final class Modules {
 			return null;
 		}
 		$mime = get_post_mime_type( (int) $id );
-		if ( ! in_array( $mime, self::VIDEO_MIMES, true ) ) {
+		if ( ! in_array( $mime, $mimes, true ) ) {
 			return null;
 		}
 		$url = wp_get_attachment_url( (int) $id );
@@ -132,6 +137,19 @@ final class Modules {
 			return null;
 		}
 		return array( 'url' => $url, 'mime' => $mime );
+	}
+
+	public static function attachment_pdf( $id ) {
+		$attachment = self::attachment_data( $id, array( 'application/pdf' ) );
+		if ( ! $attachment ) {
+			return null;
+		}
+		$file = get_attached_file( (int) $id );
+		if ( ! is_string( $file ) || '' === $file ) {
+			$file = wp_parse_url( $attachment['url'], PHP_URL_PATH );
+		}
+		$filename = is_string( $file ) ? wp_basename( $file ) : '';
+		return '' !== $filename ? array( 'url' => $attachment['url'], 'filename' => $filename ) : null;
 	}
 
 	public static function video_data( $post_id ) {
@@ -155,6 +173,8 @@ final class Modules {
 		$attachment = get_post_meta( $post->ID, self::VIDEO_ATTACHMENT, true );
 		$file = self::attachment_video( $attachment ) ? get_attached_file( (int) $attachment ) : '';
 		$filename = is_string( $file ) && '' !== $file ? wp_basename( $file ) : '';
+		$pdf_attachment = get_post_meta( $post->ID, self::PDF_ATTACHMENT, true );
+		$pdf = self::attachment_pdf( $pdf_attachment );
 		$icon = get_post_meta( $post->ID, self::ICON, true );
 		?>
 		<p>Slug<br><?php post_slug_meta_box( $post ); ?></p>
@@ -174,6 +194,13 @@ final class Modules {
 			<button type="button" class="button" id="std-remove-video">Ukloni video</button></p>
 			<p>Podržani formati: MP4, WebM i Ogg.</p>
 		</div>
+		<fieldset>
+			<legend>PDF radna sveska</legend>
+			<input id="std-pdf-attachment" name="std_pdf_attachment" type="hidden" value="<?php echo esc_attr( $pdf_attachment ); ?>">
+			<p><span id="std-pdf-filename"><?php echo esc_html( $pdf ? $pdf['filename'] : 'PDF nije odabran ili nije dostupan.' ); ?></span></p>
+			<p><button type="button" class="button" id="std-select-pdf">Odaberi PDF</button>
+			<button type="button" class="button" id="std-remove-pdf">Ukloni PDF</button></p>
+		</fieldset>
 		<p><label for="std-icon">Ikona</label><br>
 			<select id="std-icon" name="std_icon">
 				<?php foreach ( self::ICONS as $key => $label ) : ?>
@@ -258,6 +285,18 @@ final class Modules {
 			}
 			if ( null !== $attachment ) {
 				update_post_meta( $post_id, self::VIDEO_ATTACHMENT, '' === $attachment ? '' : (int) $attachment );
+			}
+		}
+		if ( isset( $_POST['std_pdf_attachment'] ) ) {
+			$pdf_attachment = is_string( $_POST['std_pdf_attachment'] ) ? wp_unslash( $_POST['std_pdf_attachment'] ) : null;
+			$existing_pdf = get_post_meta( $post_id, self::PDF_ATTACHMENT, true );
+			if ( null !== $pdf_attachment && ( '' === $pdf_attachment ||
+				( preg_match( '/^[1-9][0-9]{0,18}$/D', $pdf_attachment ) &&
+					(string) (int) $pdf_attachment === $pdf_attachment &&
+					( (string) $existing_pdf === $pdf_attachment || self::attachment_pdf( $pdf_attachment ) ) ) ) ) {
+				update_post_meta( $post_id, self::PDF_ATTACHMENT, '' === $pdf_attachment ? '' : (int) $pdf_attachment );
+			} else {
+				$errors[] = 'Odabrana PDF radna sveska nije dostupna ili nije važeća.';
 			}
 		}
 		if ( isset( $_POST['std_icon'] ) ) {

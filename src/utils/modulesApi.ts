@@ -38,6 +38,13 @@ export const isModule = (value: unknown): value is Module =>
     ? (value.videoUrl === '' && value.videoMimeType === '') ||
       (['video/mp4', 'video/webm', 'video/ogg'].includes(value.videoMimeType) && isHttpUrl(value.videoUrl))
     : value.videoMimeType === '' && (value.videoSource !== 'none' || value.videoUrl === '')) &&
+  (!('workbook' in value) ||
+    value.workbook === null ||
+    (isRecord(value.workbook) &&
+      typeof value.workbook.url === 'string' &&
+      isHttpUrl(value.workbook.url) &&
+      typeof value.workbook.filename === 'string' &&
+      value.workbook.filename.length > 0)) &&
   typeof value.iconKey === 'string' &&
   typeof value.order === 'number' &&
   Number.isSafeInteger(value.order) &&

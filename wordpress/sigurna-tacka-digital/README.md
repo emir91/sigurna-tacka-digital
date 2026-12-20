@@ -181,6 +181,12 @@ selection. Existing modules continue to use YouTube until the source is
 changed. Deleted or unavailable attachments display the missing-video state;
 playback and browser codec support must be verified with the actual file.
 
+For an optional workbook, choose **Odaberi PDF** under **PDF radna sveska**,
+select a PDF from the Media Library, and save or publish the module. Check the
+download link on the published module page. **Ukloni PDF** unlinks it on save;
+it never deletes the library file. Missing or deleted attachments do not show
+a link. Browser download behavior can depend on the file host and browser.
+
 ## 10. Read-only API
 
 Use the site's WordPress REST API base URL (normally `/wp-json/`; on sites
@@ -195,7 +201,7 @@ When displaying a URL from PHP, use WordPress to generate it, for example
 The list response is:
 
 ```json
-{"items":[{"id":123,"slug":"licne-granice","title":"Lične granice","description":"...","videoUrl":"","videoSource":"youtube","videoMimeType":"","iconKey":"shield","order":3}],"total":1}
+{"items":[{"id":123,"slug":"licne-granice","title":"Lične granice","description":"...","videoUrl":"","videoSource":"youtube","videoMimeType":"","workbook":null,"iconKey":"shield","order":3}],"total":1}
 ```
 
 The detail route returns the same object without the list wrapper. Both routes
@@ -208,6 +214,8 @@ invalid icons fall back to `eye`.
 metadata. `videoUrl` is the effective YouTube or server-resolved attachment
 URL; `videoMimeType` is set for available Media Library videos. Missing
 attachments return empty URL and MIME fields, without falling back to YouTube.
+`workbook` is either `null` or an object containing the Media Library PDF's
+`url` and `filename`. Older responses without this field remain supported.
 
 The app page supplies an `application/json` configuration element generated
 with WordPress `rest_url()`. It contains the collection URL and a detail URL

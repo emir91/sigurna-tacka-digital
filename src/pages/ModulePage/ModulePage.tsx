@@ -16,6 +16,13 @@ type DetailState =
   | { status: 'loading' | 'error' | 'not-found' }
   | { status: 'success'; module: Module };
 
+export const WorkbookLink = ({ module }: { module: Module }) =>
+  module.workbook ? (
+    <a className={styles.workbookLink} href={module.workbook.url} download={module.workbook.filename}>
+      Preuzmi radnu svesku {module.title}
+    </a>
+  ) : null;
+
 const ModuleDetail = ({ slug }: { slug: string }) => {
   const [attempt, setAttempt] = useState(0);
   const [detail, setDetail] = useState<DetailState>({ status: 'loading' });
@@ -102,9 +109,7 @@ const ModuleDetail = ({ slug }: { slug: string }) => {
           {module.description && (
             <p className={styles.description}>{module.description}</p>
           )}
-          <span className={styles.workbookLink} role="link" aria-disabled="true">
-            Preuzmi radnu svesku - modul {module.title}
-          </span>
+          <WorkbookLink module={module} />
         </>
       )}
     </section>

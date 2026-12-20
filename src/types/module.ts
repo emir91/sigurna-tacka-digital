@@ -6,6 +6,7 @@ export type Module = {
   videoUrl: string;
   videoSource: 'youtube' | 'media' | 'none';
   videoMimeType: string;
+  workbook?: { url: string; filename: string } | null;
   iconKey: string;
   order: number;
 };

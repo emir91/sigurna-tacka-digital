@@ -3,6 +3,8 @@ import { after, before, test } from 'node:test';
 import { createServer } from 'vite';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 let server;
 let config;
@@ -10,6 +12,7 @@ let api;
 let icons;
 let position;
 let VideoPlayer;
+let WorkbookLink;
 const originalFetch = globalThis.fetch;
 const originalDocument = globalThis.document;
 
@@ -32,6 +35,7 @@ const urls = {
 
 before(async () => {
   server = await createServer({
+    envFile: false,
     server: { middlewareMode: true },
     appType: 'custom',
     logLevel: 'silent',
@@ -41,6 +45,7 @@ before(async () => {
   icons = await server.ssrLoadModule('/src/utils/moduleIcons.ts');
   position = await server.ssrLoadModule('/src/utils/modulePosition.ts');
   VideoPlayer = (await server.ssrLoadModule('/src/components/VideoPlayer/VideoPlayer.tsx')).default;
+  WorkbookLink = (await server.ssrLoadModule('/src/pages/ModulePage/ModulePage.tsx')).WorkbookLink;
   globalThis.document = {
     getElementById: () => ({ textContent: JSON.stringify(urls) }),
   };
@@ -172,6 +177,53 @@ test('validates media response fields and renders the selected player', () => {
   assert.match(renderToStaticMarkup(createElement(VideoPlayer, { ...props, videoUrl: '', videoMimeType: '' })), /Video će uskoro biti dostupan/);
   assert.notEqual(VideoPlayer(props).key, VideoPlayer(youtube).key);
   assert.notEqual(VideoPlayer(props).key, VideoPlayer({ ...props, videoUrl: 'https://example.test/other.mp4' }).key);
+});
+
+test('validates optional PDF fields and renders only available workbook downloads', () => {
+  const workbook = { url: 'https://example.test/uploads/workbook.pdf', filename: 'workbook.pdf' };
+  assert.equal(api.isModule(item()), true);
+  assert.equal(api.isModule({ ...item(), workbook: null }), true);
+  assert.equal(api.isModule({ ...item(), workbook }), true);
+  for (const invalid of [
+    { ...workbook, url: 'javascript:alert(1)' },
+    { ...workbook, url: 'https://user:pass@example.test/book.pdf' },
+    { ...workbook, filename: '' },
+    { url: workbook.url },
+    'https://example.test/book.pdf',
+  ]) {
+    assert.equal(api.isModule({ ...item(), workbook: invalid }), false);
+  }
+  assert.equal(renderToStaticMarkup(createElement(WorkbookLink, { module: item() })), '');
+  assert.equal(renderToStaticMarkup(createElement(WorkbookLink, { module: { ...item(), workbook: null } })), '');
+  const markup = renderToStaticMarkup(createElement(WorkbookLink, { module: { ...item(), workbook } }));
+  assert.match(markup, /href="https:\/\/example\.test\/uploads\/workbook\.pdf"/);
+  assert.match(markup, /download="workbook\.pdf"/);
+  assert.match(markup, /Preuzmi radnu svesku Lične granice/);
+});
+
+test('PDF media picker works independently of the video controls', () => {
+  const elements = Object.fromEntries(
+    ['std-pdf-attachment', 'std-pdf-filename', 'std-select-pdf', 'std-remove-pdf'].map((id) => [
+      id,
+      { value: '', textContent: '', handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; } },
+    ]),
+  );
+  let pickerOptions;
+  const picker = {
+    on(event, handler) { assert.equal(event, 'select'); this.onSelect = handler; },
+    open() { this.onSelect(); },
+    state() { return { get() { return { first() { return { toJSON() { return { id: 24, filename: 'workbook.pdf' }; } }; } }; } }; },
+  };
+  runInNewContext(
+    readFileSync(new URL('../wordpress/sigurna-tacka-digital/assets/module-media.js', import.meta.url), 'utf8'),
+    { document: { getElementById: (id) => elements[id] ?? null }, wp: { media: (options) => { pickerOptions = options; return picker; } } },
+  );
+  elements['std-select-pdf'].handlers.click();
+  assert.equal(pickerOptions.library.type, 'application/pdf');
+  assert.equal(elements['std-pdf-attachment'].value, '24');
+  assert.equal(elements['std-pdf-filename'].textContent, 'workbook.pdf');
+  elements['std-remove-pdf'].handlers.click();
+  assert.equal(elements['std-pdf-attachment'].value, '');
 });
 
 test('request passes through cancellation instead of reporting an API error', async () => {
