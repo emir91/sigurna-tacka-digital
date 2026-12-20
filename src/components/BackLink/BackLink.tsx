@@ -1,8 +1,8 @@
 import { Link } from 'react-router';
 import styles from './BackLink.module.css';
 
-const BackLink = () => (
-  <Link to="/moduli" className={styles.backLink}>
+const BackLink = ({ to = '/moduli', label = 'Edukativni moduli' }: { to?: string; label?: string }) => (
+  <Link to={to} className={styles.backLink}>
     <svg
       className={styles.icon}
       viewBox="0 0 24 24"
@@ -20,7 +20,7 @@ const BackLink = () => (
         strokeLinejoin="round"
       />
     </svg>
-    <span>Edukativni moduli</span>
+    <span>{label}</span>
   </Link>
 );
 

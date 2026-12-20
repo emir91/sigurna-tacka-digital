@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import type { SupportCategory } from '../../types/support';
 import styles from './SupportCard.module.css';
 
@@ -6,7 +7,7 @@ interface SupportCardProps {
 }
 
 const SupportCard = ({ category }: SupportCardProps) => (
-  <article className={styles.card}>
+  <Link to={`/podrska/${encodeURIComponent(category.slug)}`} className={styles.card}>
     <img
       className={styles.icon}
       src={category.iconSrc}
@@ -15,7 +16,7 @@ const SupportCard = ({ category }: SupportCardProps) => (
       height={40}
     />
     <h2 className={styles.title}>{category.title}</h2>
-  </article>
+  </Link>
 );
 
 export default SupportCard;
