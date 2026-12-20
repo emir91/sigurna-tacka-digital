@@ -102,6 +102,9 @@ const ModuleDetail = ({ slug }: { slug: string }) => {
           {module.description && (
             <p className={styles.description}>{module.description}</p>
           )}
+          <span className={styles.workbookLink} role="link" aria-disabled="true">
+            Preuzmi radnu svesku - modul {module.title}
+          </span>
         </>
       )}
     </section>

@@ -36,3 +36,14 @@
   font-weight: 400;
   line-height: var(--line-height-body);
 }
+
+.workbookLink {
+  align-self: flex-start;
+  max-width: 100%;
+  color: var(--color-brand);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+  opacity: 0.6;
+  text-decoration: underline;
+}
