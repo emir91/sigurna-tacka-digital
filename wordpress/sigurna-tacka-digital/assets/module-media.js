@@ -1,4 +1,18 @@
 (function () {
+  const type = document.getElementById('std-module-type');
+  const fields = document.getElementById('std-educational-fields');
+  if (!type || !fields) return;
+
+  const update = () => {
+    const support = type.value === 'support';
+    fields.hidden = support;
+    fields.disabled = support;
+  };
+  type.addEventListener('change', update);
+  update();
+})();
+
+(function () {
   const source = document.getElementById('std-video-source');
   const youtube = document.getElementById('std-youtube-fields');
   const media = document.getElementById('std-media-fields');

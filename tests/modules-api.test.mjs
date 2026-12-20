@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { createServer } from 'vite';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Navigate } from 'react-router';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
@@ -13,6 +14,8 @@ let icons;
 let position;
 let VideoPlayer;
 let WorkbookLink;
+let ModuleCard;
+let ModuleDetailView;
 const originalFetch = globalThis.fetch;
 const originalDocument = globalThis.document;
 
@@ -45,7 +48,8 @@ before(async () => {
   icons = await server.ssrLoadModule('/src/utils/moduleIcons.ts');
   position = await server.ssrLoadModule('/src/utils/modulePosition.ts');
   VideoPlayer = (await server.ssrLoadModule('/src/components/VideoPlayer/VideoPlayer.tsx')).default;
-  WorkbookLink = (await server.ssrLoadModule('/src/pages/ModulePage/ModulePage.tsx')).WorkbookLink;
+  ({ WorkbookLink, ModuleDetailView } = await server.ssrLoadModule('/src/pages/ModulePage/ModulePage.tsx'));
+  ModuleCard = (await server.ssrLoadModule('/src/components/ModuleCard/ModuleCard.tsx')).default;
   globalThis.document = {
     getElementById: () => ({ textContent: JSON.stringify(urls) }),
   };
@@ -152,6 +156,75 @@ test('unknown icon uses local fallback and positions use list index, not databas
     total: 2,
   });
   assert.equal(position.getModulePosition([item()], 7), null);
+});
+
+test('module types support old responses, card destinations and educational progress', async () => {
+  const educational = { ...item(1), slug: 'first', moduleType: 'educational' };
+  const support = { ...item(2), slug: 'support', moduleType: 'support' };
+  const legacy = { ...item(3), slug: 'last' };
+  for (const module of [educational, support, legacy]) assert.equal(api.isModule(module), true);
+  for (const moduleType of ['other', null, 1]) assert.equal(api.isModule({ ...item(), moduleType }), false);
+  globalThis.fetch = async () => Response.json({ items: [educational, support, legacy], total: 3 });
+  assert.equal((await api.getModules(new AbortController().signal)).items[1].moduleType, 'support');
+  globalThis.fetch = async () => Response.json(support);
+  assert.equal((await api.getModuleBySlug('support', new AbortController().signal)).moduleType, 'support');
+
+  const card = (module) => renderToStaticMarkup(createElement(
+    MemoryRouter, null, createElement(ModuleCard, { module, number: 1 }),
+  ));
+  assert.match(card(support), /href="\/podrska"/);
+  assert.match(card(educational), /href="\/moduli\/first"/);
+  assert.match(card(legacy), /href="\/moduli\/last"/);
+  assert.deepEqual(position.getModulePosition([support, educational, support, legacy], 3), { position: 2, total: 2 });
+  assert.equal(position.getModulePosition([educational, support], 2), null);
+});
+
+test('resolved support detail redirects with history replacement; other states remain visible', () => {
+  const props = { slug: 'support', collection: null, onRetry: () => {} };
+  const redirect = ModuleDetailView({ ...props, detail: { status: 'success', module: { ...item(), moduleType: 'support' } } });
+  assert.equal(redirect.type, Navigate);
+  assert.equal(redirect.props.to, '/podrska');
+  assert.equal(redirect.props.replace, true);
+
+  const view = (detail, collection = null) => renderToStaticMarkup(createElement(
+    MemoryRouter, null, createElement(ModuleDetailView, { ...props, detail, collection }),
+  ));
+  assert.match(view({ status: 'loading' }), /Učitavanje modula/);
+  assert.match(view({ status: 'error' }), /Trenutno nije moguće učitati modul/);
+  assert.match(view({ status: 'not-found' }), /Modul nije pronađen/);
+  const educational = item(1);
+  assert.match(view({ status: 'success', module: educational }, [{ ...item(2), moduleType: 'support' }, educational]), /Modul 1 od 1/);
+});
+
+test('module type selector hides and disables educational controls without clearing them', () => {
+  const type = { value: 'support', handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; } };
+  const fields = { hidden: false, disabled: false };
+  const video = { value: '21' };
+  const pdf = { value: '24' };
+  const elements = {
+    'std-module-type': type, 'std-educational-fields': fields,
+    'std-video-attachment': video, 'std-pdf-attachment': pdf,
+  };
+  runInNewContext(
+    readFileSync(new URL('../wordpress/sigurna-tacka-digital/assets/module-media.js', import.meta.url), 'utf8'),
+    { document: { getElementById: (id) => elements[id] ?? null } },
+  );
+  assert.equal(fields.hidden, true);
+  assert.equal(fields.disabled, true);
+  type.value = 'educational';
+  type.handlers.change();
+  assert.equal(fields.hidden, false);
+  assert.equal(fields.disabled, false);
+  type.value = 'support';
+  type.handlers.change();
+  assert.equal(fields.hidden, true);
+  assert.equal(fields.disabled, true);
+  type.value = 'educational';
+  type.handlers.change();
+  assert.equal(fields.hidden, false);
+  assert.equal(fields.disabled, false);
+  assert.equal(video.value, '21');
+  assert.equal(pdf.value, '24');
 });
 
 test('validates media response fields and renders the selected player', () => {

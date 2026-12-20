@@ -31,6 +31,7 @@ export const isModule = (value: unknown): value is Module =>
   value.slug.length > 0 &&
   typeof value.title === 'string' &&
   typeof value.description === 'string' &&
+  (!('moduleType' in value) || value.moduleType === 'educational' || value.moduleType === 'support') &&
   typeof value.videoUrl === 'string' &&
   (value.videoSource === 'youtube' || value.videoSource === 'media' || value.videoSource === 'none') &&
   typeof value.videoMimeType === 'string' &&

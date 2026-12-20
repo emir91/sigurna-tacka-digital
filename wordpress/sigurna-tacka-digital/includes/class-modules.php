@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Modules {
 	const POST_TYPE = 'std_module';
 	const DESCRIPTION = '_std_description';
+	const MODULE_TYPE = '_std_module_type';
 	const VIDEO = '_std_video_url';
 	const VIDEO_SOURCE = '_std_video_source';
 	const VIDEO_ATTACHMENT = '_std_video_attachment';
@@ -165,6 +166,10 @@ final class Modules {
 		return array( 'source' => 'none', 'url' => '', 'mime' => '' );
 	}
 
+	public static function module_type( $post_id ) {
+		return 'support' === get_post_meta( $post_id, self::MODULE_TYPE, true ) ? 'support' : 'educational';
+	}
+
 	public static function fields( $post ) {
 		wp_nonce_field( 'std_save_module', 'std_module_nonce' );
 		$description = get_post_meta( $post->ID, self::DESCRIPTION, true );
@@ -176,10 +181,17 @@ final class Modules {
 		$pdf_attachment = get_post_meta( $post->ID, self::PDF_ATTACHMENT, true );
 		$pdf = self::attachment_pdf( $pdf_attachment );
 		$icon = get_post_meta( $post->ID, self::ICON, true );
+		$module_type = self::module_type( $post->ID );
 		?>
 		<p>Slug<br><?php post_slug_meta_box( $post ); ?></p>
 		<p><label for="std-description">Kratak opis</label><br>
 			<textarea id="std-description" name="std_description" rows="4" class="large-text"><?php echo esc_textarea( $description ); ?></textarea></p>
+		<p><label for="std-module-type">Tip modula</label><br>
+			<select id="std-module-type" name="std_module_type">
+				<option value="educational" <?php selected( $module_type, 'educational' ); ?>>Edukativni sadržaj</option>
+				<option value="support" <?php selected( $module_type, 'support' ); ?>>Podrška</option>
+			</select></p>
+		<fieldset id="std-educational-fields" <?php echo 'support' === $module_type ? 'hidden disabled' : ''; ?>>
 		<p><label for="std-video-source">Izvor videa</label><br>
 			<select id="std-video-source" name="std_video_source">
 				<option value="youtube" <?php selected( $source ?: 'youtube', 'youtube' ); ?>>YouTube</option>
@@ -200,6 +212,7 @@ final class Modules {
 			<p><span id="std-pdf-filename"><?php echo esc_html( $pdf ? $pdf['filename'] : 'PDF nije odabran ili nije dostupan.' ); ?></span></p>
 			<p><button type="button" class="button" id="std-select-pdf">Odaberi PDF</button>
 			<button type="button" class="button" id="std-remove-pdf">Ukloni PDF</button></p>
+		</fieldset>
 		</fieldset>
 		<p><label for="std-icon">Ikona</label><br>
 			<select id="std-icon" name="std_icon">
@@ -253,6 +266,18 @@ final class Modules {
 			return;
 		}
 		$errors = array();
+		$module_type = self::module_type( $post_id );
+		$type_valid = true;
+		if ( isset( $_POST['std_module_type'] ) ) {
+			$submitted_type = is_string( $_POST['std_module_type'] ) ? wp_unslash( $_POST['std_module_type'] ) : '';
+			if ( in_array( $submitted_type, array( 'educational', 'support' ), true ) ) {
+				$module_type = $submitted_type;
+				update_post_meta( $post_id, self::MODULE_TYPE, $module_type );
+			} else {
+				$type_valid = false;
+				$errors[] = 'Tip modula nije važeći.';
+			}
+		}
 		if ( isset( $_POST['std_description'] ) ) {
 			if ( is_string( $_POST['std_description'] ) ) {
 				update_post_meta( $post_id, self::DESCRIPTION, wp_slash( sanitize_textarea_field( wp_unslash( $_POST['std_description'] ) ) ) );
@@ -260,43 +285,45 @@ final class Modules {
 				$errors[] = 'Kratak opis nije važeći.';
 			}
 		}
-		if ( isset( $_POST['std_video'] ) ) {
-			$video = is_string( $_POST['std_video'] ) ? trim( wp_unslash( $_POST['std_video'] ) ) : null;
-			if ( null !== $video && self::valid_video( $video ) ) {
-				update_post_meta( $post_id, self::VIDEO, wp_slash( esc_url_raw( $video, array( 'https' ) ) ) );
+		if ( $type_valid && 'educational' === $module_type ) {
+			if ( isset( $_POST['std_video'] ) ) {
+				$video = is_string( $_POST['std_video'] ) ? trim( wp_unslash( $_POST['std_video'] ) ) : null;
+				if ( null !== $video && self::valid_video( $video ) ) {
+					update_post_meta( $post_id, self::VIDEO, wp_slash( esc_url_raw( $video, array( 'https' ) ) ) );
+				} else {
+					$errors[] = 'Video URL nije važeći. Koristite podržanu YouTube adresu.';
+				}
+			}
+			$source = isset( $_POST['std_video_source'] ) && is_string( $_POST['std_video_source'] ) ? wp_unslash( $_POST['std_video_source'] ) : null;
+			$attachment = isset( $_POST['std_video_attachment'] ) && is_string( $_POST['std_video_attachment'] ) ? wp_unslash( $_POST['std_video_attachment'] ) : null;
+			$source_valid = null === $source || in_array( $source, array( 'youtube', 'media' ), true );
+			$existing_attachment = get_post_meta( $post_id, self::VIDEO_ATTACHMENT, true );
+			$attachment_valid = null === $attachment || '' === $attachment ||
+				( preg_match( '/^[1-9][0-9]{0,18}$/D', $attachment ) && (string) (int) $attachment === $attachment &&
+					( (string) $existing_attachment === $attachment || self::attachment_video( $attachment ) ) );
+			if ( isset( $_POST['std_video_source'] ) && ( null === $source || ! $source_valid ) ) {
+				$errors[] = 'Izvor videa nije važeći.';
+			} elseif ( isset( $_POST['std_video_attachment'] ) && ( null === $attachment || ! $attachment_valid ) ) {
+				$errors[] = 'Odabrani video nije dostupan ili nije podržan. Odaberite MP4, WebM ili Ogg video.';
 			} else {
-				$errors[] = 'Video URL nije važeći. Koristite podržanu YouTube adresu.';
+				if ( null !== $source ) {
+					update_post_meta( $post_id, self::VIDEO_SOURCE, $source );
+				}
+				if ( null !== $attachment ) {
+					update_post_meta( $post_id, self::VIDEO_ATTACHMENT, '' === $attachment ? '' : (int) $attachment );
+				}
 			}
-		}
-		$source = isset( $_POST['std_video_source'] ) && is_string( $_POST['std_video_source'] ) ? wp_unslash( $_POST['std_video_source'] ) : null;
-		$attachment = isset( $_POST['std_video_attachment'] ) && is_string( $_POST['std_video_attachment'] ) ? wp_unslash( $_POST['std_video_attachment'] ) : null;
-		$source_valid = null === $source || in_array( $source, array( 'youtube', 'media' ), true );
-		$existing_attachment = get_post_meta( $post_id, self::VIDEO_ATTACHMENT, true );
-		$attachment_valid = null === $attachment || '' === $attachment ||
-			( preg_match( '/^[1-9][0-9]{0,18}$/D', $attachment ) && (string) (int) $attachment === $attachment &&
-				( (string) $existing_attachment === $attachment || self::attachment_video( $attachment ) ) );
-		if ( isset( $_POST['std_video_source'] ) && ( null === $source || ! $source_valid ) ) {
-			$errors[] = 'Izvor videa nije važeći.';
-		} elseif ( isset( $_POST['std_video_attachment'] ) && ( null === $attachment || ! $attachment_valid ) ) {
-			$errors[] = 'Odabrani video nije dostupan ili nije podržan. Odaberite MP4, WebM ili Ogg video.';
-		} else {
-			if ( null !== $source ) {
-				update_post_meta( $post_id, self::VIDEO_SOURCE, $source );
-			}
-			if ( null !== $attachment ) {
-				update_post_meta( $post_id, self::VIDEO_ATTACHMENT, '' === $attachment ? '' : (int) $attachment );
-			}
-		}
-		if ( isset( $_POST['std_pdf_attachment'] ) ) {
-			$pdf_attachment = is_string( $_POST['std_pdf_attachment'] ) ? wp_unslash( $_POST['std_pdf_attachment'] ) : null;
-			$existing_pdf = get_post_meta( $post_id, self::PDF_ATTACHMENT, true );
-			if ( null !== $pdf_attachment && ( '' === $pdf_attachment ||
-				( preg_match( '/^[1-9][0-9]{0,18}$/D', $pdf_attachment ) &&
-					(string) (int) $pdf_attachment === $pdf_attachment &&
-					( (string) $existing_pdf === $pdf_attachment || self::attachment_pdf( $pdf_attachment ) ) ) ) ) {
-				update_post_meta( $post_id, self::PDF_ATTACHMENT, '' === $pdf_attachment ? '' : (int) $pdf_attachment );
-			} else {
-				$errors[] = 'Odabrana PDF radna sveska nije dostupna ili nije važeća.';
+			if ( isset( $_POST['std_pdf_attachment'] ) ) {
+				$pdf_attachment = is_string( $_POST['std_pdf_attachment'] ) ? wp_unslash( $_POST['std_pdf_attachment'] ) : null;
+				$existing_pdf = get_post_meta( $post_id, self::PDF_ATTACHMENT, true );
+				if ( null !== $pdf_attachment && ( '' === $pdf_attachment ||
+					( preg_match( '/^[1-9][0-9]{0,18}$/D', $pdf_attachment ) &&
+						(string) (int) $pdf_attachment === $pdf_attachment &&
+						( (string) $existing_pdf === $pdf_attachment || self::attachment_pdf( $pdf_attachment ) ) ) ) ) {
+					update_post_meta( $post_id, self::PDF_ATTACHMENT, '' === $pdf_attachment ? '' : (int) $pdf_attachment );
+				} else {
+					$errors[] = 'Odabrana PDF radna sveska nije dostupna ili nije važeća.';
+				}
 			}
 		}
 		if ( isset( $_POST['std_icon'] ) ) {

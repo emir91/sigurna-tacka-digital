@@ -168,6 +168,17 @@ and positive order, then use WordPress's Publish control. Changing the slug
 changes the module's application URL. Module data remains when the plugin is
 updated or deactivated.
 
+In **Tip modula**, choose **Edukativni sadržaj** (the default for existing
+modules) or **Podrška**. A support module's card opens the existing support
+categories; its direct module URL also redirects there. Video and PDF controls
+are hidden for support modules, but their saved selections are retained if the
+type is changed back. Support modules are excluded from educational detail
+page progress.
+To verify, save a published module as **Podrška**, check its card and direct
+detail URL both open the support categories, and use browser Back to confirm
+the redirect replaced the detail entry. Switch it back to **Edukativni
+sadržaj** and verify its saved video and PDF selections remain available.
+
 Video may be blank or an HTTPS YouTube URL in one of these forms (with an
 11-character video ID): `https://www.youtube.com/watch?v=VIDEO_ID`,
 `https://youtu.be/VIDEO_ID`, or `https://www.youtube.com/embed/VIDEO_ID`.
@@ -202,7 +213,7 @@ When displaying a URL from PHP, use WordPress to generate it, for example
 The list response is:
 
 ```json
-{"items":[{"id":123,"slug":"licne-granice","title":"Lične granice","description":"...","videoUrl":"","videoSource":"youtube","videoMimeType":"","workbook":null,"iconKey":"shield","order":3}],"total":1}
+{"items":[{"id":123,"slug":"licne-granice","title":"Lične granice","description":"...","moduleType":"educational","videoUrl":"","videoSource":"youtube","videoMimeType":"","workbook":null,"iconKey":"shield","order":3}],"total":1}
 ```
 
 The detail route returns the same object without the list wrapper. Both routes
@@ -211,6 +222,8 @@ even to logged-in administrators. An unknown or non-public slug returns 404;
 an empty list returns `{"items":[],"total":0}`. Results are ordered by order,
 then ID. Missing descriptions and video URLs are empty strings, and missing or
 invalid icons fall back to `eye`.
+`moduleType` is `educational` or `support`; older responses without it are
+treated as educational.
 `videoSource` is `youtube`, `media`, or `none` for invalid stored source
 metadata. `videoUrl` is the effective YouTube or server-resolved attachment
 URL; `videoMimeType` is set for available Media Library videos. Missing

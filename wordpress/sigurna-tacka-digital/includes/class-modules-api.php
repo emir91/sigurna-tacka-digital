@@ -62,6 +62,7 @@ final class Modules_API {
 			'slug' => $post->post_name,
 			'title' => wp_strip_all_tags( $post->post_title ),
 			'description' => is_string( $description ) ? wp_strip_all_tags( $description ) : '',
+			'moduleType' => Modules::module_type( $post->ID ),
 			'videoUrl' => $video['url'],
 			'videoSource' => $video['source'],
 			'videoMimeType' => $video['mime'],

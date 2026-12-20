@@ -196,6 +196,46 @@ $_POST['std_module_nonce'] = 'valid';
 Modules::save( 1, $post );
 expect( '' === $meta[ Modules::PDF_ATTACHMENT ] && isset( $attachments[24] ), 'PDF removal deleted or failed to unlink attachment' );
 
+$meta = array(
+	Modules::VIDEO => 'https://youtu.be/abcDEF12_-3',
+	Modules::VIDEO_SOURCE => 'media',
+	Modules::VIDEO_ATTACHMENT => '21',
+	Modules::PDF_ATTACHMENT => '24',
+);
+$api_meta = array( 1 => $meta );
+expect( 'educational' === Modules::module_type( 1 ), 'Existing module did not default to educational' );
+$_POST = array(
+	'std_module_nonce' => 'valid', 'std_module_type' => 'support', 'std_description' => 'Podrška',
+	'std_video' => '', 'std_video_source' => 'youtube', 'std_video_attachment' => '', 'std_pdf_attachment' => '',
+);
+Modules::save( 1, $post );
+expect( 'support' === $meta[ Modules::MODULE_TYPE ] && 'Podrška' === $meta[ Modules::DESCRIPTION ], 'Support type or description not saved' );
+expect( 'https://youtu.be/abcDEF12_-3' === $meta[ Modules::VIDEO ] && 'media' === $meta[ Modules::VIDEO_SOURCE ] &&
+	'21' === (string) $meta[ Modules::VIDEO_ATTACHMENT ] && '24' === (string) $meta[ Modules::PDF_ATTACHMENT ], 'Support selection changed saved media' );
+$api_meta[1] = $meta;
+$_POST = array( 'std_module_nonce' => 'valid', 'std_pdf_attachment' => '', 'std_video_attachment' => '' );
+Modules::save( 1, $post );
+expect( '21' === (string) $meta[ Modules::VIDEO_ATTACHMENT ] && '24' === (string) $meta[ Modules::PDF_ATTACHMENT ], 'Support module save erased media' );
+foreach ( array( 'other', '', array( 'support' ) ) as $bad_type ) {
+	$notice = null;
+	$_POST = array( 'std_module_nonce' => 'valid', 'std_module_type' => $bad_type, 'std_pdf_attachment' => '' );
+	Modules::save( 1, $post );
+	expect( 'support' === $meta[ Modules::MODULE_TYPE ] && '24' === (string) $meta[ Modules::PDF_ATTACHMENT ] &&
+		'error' === $notice['type'], 'Invalid module type changed saved data or was not reported' );
+}
+$can_edit = false;
+$_POST = array( 'std_module_nonce' => 'valid', 'std_module_type' => 'educational' );
+Modules::save( 1, $post );
+expect( 'support' === $meta[ Modules::MODULE_TYPE ], 'Unauthorized module type change succeeded' );
+$can_edit = true;
+$_POST['std_module_nonce'] = 'invalid';
+Modules::save( 1, $post );
+expect( 'support' === $meta[ Modules::MODULE_TYPE ], 'Invalid nonce changed module type' );
+$_POST['std_module_nonce'] = 'valid';
+Modules::save( 1, $post );
+expect( 'educational' === $meta[ Modules::MODULE_TYPE ] && '21' === (string) $meta[ Modules::VIDEO_ATTACHMENT ] &&
+	'24' === (string) $meta[ Modules::PDF_ATTACHMENT ], 'Switching back to educational lost media' );
+
 $fixtures = array();
 $api_meta = array();
 expect( array( 'items' => array(), 'total' => 0 ) === Modules_API::list_modules(), 'Empty list contract failed' );
@@ -222,15 +262,18 @@ $api_meta[20] = array( Modules::VIDEO_SOURCE => 'media', Modules::VIDEO_ATTACHME
 $api_meta[9][ Modules::PDF_ATTACHMENT ] = '24';
 $api_meta[20][ Modules::PDF_ATTACHMENT ] = '25';
 $api_meta[4][ Modules::PDF_ATTACHMENT ] = '21';
+$api_meta[9][ Modules::MODULE_TYPE ] = 'support';
 $list = Modules_API::list_modules();
 expect( 4 === $list['total'] && array( 2, 4, 20, 9 ) === array_column( $list['items'], 'id' ), 'Public filtering or ordering failed' );
 expect( 'eye' === $list['items'][0]['iconKey'] && 'Plain' === $list['items'][0]['description'] && 'Title' === $list['items'][0]['title'], 'Public response sanitization failed' );
+expect( 'educational' === $list['items'][0]['moduleType'] && 'support' === $list['items'][3]['moduleType'], 'Module types or legacy default missing from list' );
 expect( 'youtube' === $list['items'][1]['videoSource'] && 'https://youtu.be/abcDEF12_-3' === $list['items'][1]['videoUrl'] && '' === $list['items'][1]['videoMimeType'], 'Legacy YouTube response failed' );
 expect( 'media' === $list['items'][2]['videoSource'] && '' === $list['items'][2]['videoUrl'] && '' === $list['items'][2]['videoMimeType'], 'Missing attachment fell back to YouTube' );
 expect( 'media' === $list['items'][3]['videoSource'] && 'https://example.test/uploads/video.mp4' === $list['items'][3]['videoUrl'] && 'video/mp4' === $list['items'][3]['videoMimeType'], 'Media response failed' );
 expect( array( 'url' => 'https://example.test/uploads/workbook.pdf', 'filename' => 'workbook.pdf' ) === $list['items'][3]['workbook'], 'PDF response failed' );
 expect( null === $list['items'][2]['workbook'] && null === $list['items'][1]['workbook'] && null === $list['items'][0]['workbook'], 'Missing, non-PDF or trashed attachment should be null' );
 expect( $list['items'][3] === Modules_API::get_module( array( 'slug' => 'last' ) ), 'Detail and list video responses differ' );
+expect( 'educational' === Modules_API::get_module( array( 'slug' => 'tie' ) )['moduleType'], 'Legacy detail did not default to educational' );
 foreach ( array( 'draft', 'private', 'future', 'trash', 'protected', 'missing' ) as $slug ) {
 	$result = Modules_API::get_module( array( 'slug' => $slug ) );
 	expect( $result instanceof WP_Error && 404 === $result->data['status'], 'Non-public slug did not return 404: ' . $slug );

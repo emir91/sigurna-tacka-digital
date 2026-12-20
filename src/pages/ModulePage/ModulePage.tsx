@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import BackLink from '../../components/BackLink/BackLink';
 import Button from '../../components/Button/Button';
 import VideoPlayer from '../../components/VideoPlayer/VideoPlayer';
@@ -22,6 +22,71 @@ export const WorkbookLink = ({ module }: { module: Module }) =>
       Preuzmi radnu svesku {module.title}
     </a>
   ) : null;
+
+export const ModuleDetailView = ({
+  slug,
+  detail,
+  collection,
+  onRetry,
+}: {
+  slug: string;
+  detail: DetailState;
+  collection: Module[] | null;
+  onRetry: () => void;
+}) => {
+  const module = detail.status === 'success' ? detail.module : null;
+  const progress =
+    module && collection ? getModulePosition(collection, module.id) : null;
+  const title =
+    module?.title ??
+    (detail.status === 'not-found'
+      ? 'Modul nije pronađen'
+      : 'Edukativni modul');
+
+  if (module?.moduleType === 'support') {
+    return <Navigate to="/podrska" replace />;
+  }
+
+  return (
+    <section className={styles.page}>
+      <BackLink />
+      <div className={styles.headingGroup}>
+        <h1 className={styles.title} aria-live="polite">
+          {title}
+        </h1>
+        {progress && (
+          <p className={styles.progress}>
+            Modul {progress.position} od {progress.total}
+          </p>
+        )}
+      </div>
+      {detail.status === 'loading' && <p role="status">Učitavanje modula...</p>}
+      {detail.status === 'error' && (
+        <div>
+          <p role="alert">Trenutno nije moguće učitati modul.</p>
+          <Button onClick={onRetry}>
+            Pokušaj ponovo
+          </Button>
+        </div>
+      )}
+      {module && (
+        <>
+          <VideoPlayer
+            key={slug}
+            title={module.title}
+            videoUrl={module.videoUrl}
+            videoSource={module.videoSource}
+            videoMimeType={module.videoMimeType}
+          />
+          {module.description && (
+            <p className={styles.description}>{module.description}</p>
+          )}
+          <WorkbookLink module={module} />
+        </>
+      )}
+    </section>
+  );
+};
 
 const ModuleDetail = ({ slug }: { slug: string }) => {
   const [attempt, setAttempt] = useState(0);
@@ -60,59 +125,17 @@ const ModuleDetail = ({ slug }: { slug: string }) => {
     return () => controller.abort();
   }, [slug, attempt]);
 
-  const module = detail.status === 'success' ? detail.module : null;
-  const progress =
-    module && collection ? getModulePosition(collection, module.id) : null;
-  const title =
-    module?.title ??
-    (detail.status === 'not-found'
-      ? 'Modul nije pronađen'
-      : 'Edukativni modul');
-
   return (
-    <section className={styles.page}>
-      <BackLink />
-      <div className={styles.headingGroup}>
-        <h1 className={styles.title} aria-live="polite">
-          {title}
-        </h1>
-        {progress && (
-          <p className={styles.progress}>
-            Modul {progress.position} od {progress.total}
-          </p>
-        )}
-      </div>
-      {detail.status === 'loading' && <p role="status">Učitavanje modula...</p>}
-      {detail.status === 'error' && (
-        <div>
-          <p role="alert">Trenutno nije moguće učitati modul.</p>
-          <Button
-            onClick={() => {
-              setDetail({ status: 'loading' });
-              setCollection(null);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Pokušaj ponovo
-          </Button>
-        </div>
-      )}
-      {module && (
-        <>
-          <VideoPlayer
-            key={slug}
-            title={module.title}
-            videoUrl={module.videoUrl}
-            videoSource={module.videoSource}
-            videoMimeType={module.videoMimeType}
-          />
-          {module.description && (
-            <p className={styles.description}>{module.description}</p>
-          )}
-          <WorkbookLink module={module} />
-        </>
-      )}
-    </section>
+    <ModuleDetailView
+      slug={slug}
+      detail={detail}
+      collection={collection}
+      onRetry={() => {
+        setDetail({ status: 'loading' });
+        setCollection(null);
+        setAttempt((value) => value + 1);
+      }}
+    />
   );
 };
 
