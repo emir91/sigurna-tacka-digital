@@ -13,6 +13,12 @@ export class ModuleApiError extends Error {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+type ModuleResponse = Omit<Module, 'moduleType'> & {
+  moduleType?: Module['moduleType'];
+};
+
+type ModuleListApiResponse = { items: ModuleResponse[]; total: number };
+
 const isHttpUrl = (value: string): boolean => {
   try {
     const url = new URL(value);
@@ -22,7 +28,7 @@ const isHttpUrl = (value: string): boolean => {
   }
 };
 
-export const isModule = (value: unknown): value is Module =>
+export const isModule = (value: unknown): value is ModuleResponse =>
   isRecord(value) &&
   typeof value.id === 'number' &&
   Number.isSafeInteger(value.id) &&
@@ -51,13 +57,18 @@ export const isModule = (value: unknown): value is Module =>
   Number.isSafeInteger(value.order) &&
   value.order > 0;
 
-const isModuleList = (value: unknown): value is ModuleListResponse =>
+const isModuleList = (value: unknown): value is ModuleListApiResponse =>
   isRecord(value) &&
   Array.isArray(value.items) &&
   value.items.every(isModule) &&
   typeof value.total === 'number' &&
   Number.isSafeInteger(value.total) &&
   value.total === value.items.length;
+
+const normalizeModule = (module: ModuleResponse): Module => ({
+  ...module,
+  moduleType: module.moduleType ?? 'educational',
+});
 
 const request = async (
   url: string,
@@ -102,7 +113,7 @@ export const getModules = async (
   }
   const data = await request(readApiConfig().modulesUrl, signal);
   if (!isModuleList(data)) throw new ModuleApiError('invalid');
-  return data;
+  return { items: data.items.map(normalizeModule), total: data.total };
 };
 
 export const getModuleBySlug = async (
@@ -122,5 +133,5 @@ export const getModuleBySlug = async (
     true,
   );
   if (!isModule(data)) throw new ModuleApiError('invalid');
-  return data;
+  return normalizeModule(data);
 };

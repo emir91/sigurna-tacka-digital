@@ -93,7 +93,7 @@ test('collection success, empty, HTTP error and malformed response', async () =>
     assert.equal(options.signal, signal);
     return Response.json({ items: [item()], total: 1 });
   };
-  assert.deepEqual(await api.getModules(signal), { items: [item()], total: 1 });
+  assert.deepEqual(await api.getModules(signal), { items: [{ ...item(), moduleType: 'educational' }], total: 1 });
   globalThis.fetch = async () => Response.json({ items: [], total: 0 });
   assert.deepEqual(await api.getModules(signal), { items: [], total: 0 });
   globalThis.fetch = async () => new Response('', { status: 500 });
@@ -123,7 +123,7 @@ test('detail success, genuine 404, missing endpoint, and server failure', async 
     );
     return Response.json(item());
   };
-  assert.deepEqual(await api.getModuleBySlug('licne-granice', signal), item());
+  assert.deepEqual(await api.getModuleBySlug('licne-granice', signal), { ...item(), moduleType: 'educational' });
   globalThis.fetch = async () =>
     Response.json({ code: 'std_module_not_found' }, { status: 404 });
   await assert.rejects(api.getModuleBySlug('missing', signal), {
@@ -159,29 +159,38 @@ test('unknown icon uses local fallback and positions use list index, not databas
 });
 
 test('module types support old responses, card destinations and educational progress', async () => {
-  const educational = { ...item(1), slug: 'first', moduleType: 'educational' };
-  const support = { ...item(2), slug: 'support', moduleType: 'support' };
+  const educational = { ...item(1), slug: 'podrska', title: 'Gdje potražiti podršku', moduleType: 'educational' };
+  const support = { ...item(2), slug: 'podrska', title: 'Gdje potražiti podršku', moduleType: 'support' };
   const legacy = { ...item(3), slug: 'last' };
   for (const module of [educational, support, legacy]) assert.equal(api.isModule(module), true);
-  for (const moduleType of ['other', null, 1]) assert.equal(api.isModule({ ...item(), moduleType }), false);
+  for (const moduleType of ['other', null, undefined, 1]) assert.equal(api.isModule({ ...item(), moduleType }), false);
   globalThis.fetch = async () => Response.json({ items: [educational, support, legacy], total: 3 });
-  assert.equal((await api.getModules(new AbortController().signal)).items[1].moduleType, 'support');
-  globalThis.fetch = async () => Response.json(support);
-  assert.equal((await api.getModuleBySlug('support', new AbortController().signal)).moduleType, 'support');
+  const { items } = await api.getModules(new AbortController().signal);
+  assert.deepEqual(items.map((module) => module.moduleType), ['educational', 'support', 'educational']);
 
   const card = (module) => renderToStaticMarkup(createElement(
     MemoryRouter, null, createElement(ModuleCard, { module, number: 1 }),
   ));
-  assert.match(card(support), /href="\/podrska"/);
-  assert.match(card(educational), /href="\/moduli\/first"/);
-  assert.match(card(legacy), /href="\/moduli\/last"/);
-  assert.deepEqual(position.getModulePosition([support, educational, support, legacy], 3), { position: 2, total: 2 });
-  assert.equal(position.getModulePosition([educational, support], 2), null);
+  assert.match(card(items[1]), /href="\/podrska"/);
+  assert.match(card(items[0]), /href="\/moduli\/podrska"/);
+  assert.match(card(items[2]), /href="\/moduli\/last"/);
+  assert.deepEqual(position.getModulePosition([items[1], items[0], items[1], items[2]], 3), { position: 2, total: 2 });
+  assert.equal(position.getModulePosition(items, 2), null);
+
+  globalThis.fetch = async () => Response.json({ items: [{ ...support, moduleType: null }], total: 1 });
+  await assert.rejects(api.getModules(new AbortController().signal), { kind: 'invalid' });
+  globalThis.fetch = async () => Response.json({ ...support, moduleType: 'invalid' });
+  await assert.rejects(api.getModuleBySlug('podrska', new AbortController().signal), { kind: 'invalid' });
 });
 
-test('resolved support detail redirects with history replacement; other states remain visible', () => {
-  const props = { slug: 'support', collection: null, onRetry: () => {} };
-  const redirect = ModuleDetailView({ ...props, detail: { status: 'success', module: { ...item(), moduleType: 'support' } } });
+test('resolved support detail redirects with history replacement; other states remain visible', async () => {
+  const props = { slug: 'podrska', collection: null, onRetry: () => {} };
+  globalThis.fetch = async () => Response.json({
+    ...item(), slug: 'podrska', title: 'Gdje potražiti podršku', moduleType: 'support',
+  });
+  const module = await api.getModuleBySlug('podrska', new AbortController().signal);
+  assert.equal(module.moduleType, 'support');
+  const redirect = ModuleDetailView({ ...props, detail: { status: 'success', module } });
   assert.equal(redirect.type, Navigate);
   assert.equal(redirect.props.to, '/podrska');
   assert.equal(redirect.props.replace, true);

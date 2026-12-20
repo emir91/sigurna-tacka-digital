@@ -10,7 +10,7 @@ interface ModuleCardProps {
 
 const ModuleCard = ({ module, number }: ModuleCardProps) => (
   <Link
-    to={module.moduleType === 'support' ? '/podrska' : `/moduli/${encodeURIComponent(module.slug)}`}
+    to={module.moduleType === 'support' ? '/podrska' : `/moduli/${module.slug}`}
     className={styles.card}
     aria-label={`Modul ${number}: ${module.title}`}
   >
